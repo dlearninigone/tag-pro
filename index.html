@@ -1936,7 +1936,7 @@
                 </div>
 
                 <div class="player-controls-bar">
-                    <span>Навигация: <code>Enter</code> (Record start/stop), <code>Space</code> / <code>Tab</code> (Play/Pause), <code>Cmd/Ctrl</code> (Popup), <code>F</code> (Fullscreen), <code>←/→</code> (5s), <code>↑/↓</code> (1s)</span>
+                    <span>Навигация: <code>Enter</code> (Record start/stop), <code>Space</code> / <code>Tab</code> (Play/Pause), <code>Cmd/Ctrl</code> (Popup), <code>F</code> (Fullscreen), <code>←/→</code> (5s), <code>↑/↓</code> (1s), 🖱️ scroll on video (1s)</span>
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <button class="btn btn-primary" onclick="toggleReviewMode()" style="background: #208080; color: #fff;">🔍 Review Mode</button>
                         <button class="btn btn-secondary" onclick="toggleCustomFullscreen()">⛶ Fullscreen</button>
@@ -2820,7 +2820,7 @@
             activePlayer.currentTime = Math.max(0, Math.min(activePlayer.duration || 0, activePlayer.currentTime + seconds));
         }
 
-        window.popoutTogglePlayback = togglePlay;
+        window.popoutTogglePlayback = togglePlay;          function handleVideoWheelSeek(event) {             if (event.ctrlKey || event.shiftKey || !event.deltaY) return;             if (event.target instanceof Element && event.target.closest('button, input, select, textarea, #timelineBar')) return;              const step = event.deltaY < 0 ? 1 : -1;             if (currentMainMode === 'studio') {                 event.preventDefault();                 if (studioState.isPlaying) pauseStudioPlayback();                 setMasterTimeManual(studioState.masterTime + step);                 return;             }              const activePlayer = isReviewModeActive ? reviewVideoPlayer : videoPlayer;             if (!activePlayer.src) return;             event.preventDefault();             seekVideo(step);         }          videoWrapper.addEventListener('wheel', handleVideoWheelSeek, { passive: false });         document.querySelector('.canvas-wrapper').addEventListener('wheel', handleVideoWheelSeek, { passive: false }); document.querySelector('.review-video-pane .video-wrapper').addEventListener('wheel', handleVideoWheelSeek, { passive: false });
         window.popoutSeekVideo = seekVideo;
         window.getPopoutPlaybackState = () => {
             const player = isReviewModeActive ? reviewVideoPlayer : videoPlayer;
