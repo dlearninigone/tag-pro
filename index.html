@@ -721,6 +721,8 @@
         }
 
         .review-mode-active .review-mode-overlay { display: flex; }
+        .review-mode-overlay.review-drawing-active { gap: 8px; }
+        .review-mode-overlay.review-drawing-active .review-top-bar { flex-shrink: 0; }
 
         .review-top-bar {
             display: flex;
@@ -1852,11 +1854,12 @@
         <div class="review-top-bar">
             <h2>🔍 Review Mode, MP4 Trimming & 3D Drawing</h2>
             <div style="display: flex; gap: 10px;">
-                <button class="btn btn-primary" onclick="openStudioAtCurrentVideoTime(reviewVideoPlayer)" style="background: linear-gradient(135deg,#79d8ff,#239bd1); color:#000; font-weight:800;">🎨 Open in 3D Studio (Drawing & Freeze)</button>
+                <button class="btn btn-primary" id="reviewOpenDrawBtn" onclick="openStudioAtCurrentVideoTime(reviewVideoPlayer, true)" style="background: linear-gradient(135deg,#79d8ff,#239bd1); color:#000; font-weight:800;">🎨 Draw on this clip</button>
+                <button class="btn btn-secondary" id="reviewDrawBackBtn" onclick="exitReviewDrawingMode()" style="display:none;">↩ Back to Review</button>
                 <button class="btn btn-secondary" onclick="toggleReviewMode()">↩ Back to Tagging</button>
             </div>
         </div>
-        <div class="review-main-content">
+        <div class="review-main-content" id="reviewMainContent">
             <div class="review-video-pane">
                 <div class="player-controls-bar" style="width: 100%;">
                     <span><code>Enter</code> Record start/stop, <code>Space</code> / <code>Tab</code> Play/Pause, <code>←/→</code> 5s, <code>↑/↓</code> 1s</span>
@@ -1871,7 +1874,7 @@
                                 <option value="0.004">Fine</option><option value="0.01" selected>Normal</option><option value="0.02">Fast</option>
                             </select>
                         </label>
-                        <button class="btn btn-primary" onclick="openStudioAtCurrentVideoTime(reviewVideoPlayer)" style="background: #b78103; color: #fff; font-weight: bold;">✏️ Draw on this frame (3D Studio)</button>
+                        <button class="btn btn-primary" onclick="openStudioAtCurrentVideoTime(reviewVideoPlayer, true)" style="background: #b78103; color: #fff; font-weight: bold;">✏️ Drawing tools</button>
                     </div>
                 </div>
                 <div class="video-wrapper">
@@ -2497,6 +2500,8 @@
         let draggedTagId = null;
         let isFullscreenActive = false;
         let isReviewModeActive = false;
+        let isReviewDrawingActive = false;
+        let studioReviewPlaceholder = null;
         let previewInterval = null;
         let currentlyPlayingMarkerId = null;
 
@@ -2617,7 +2622,7 @@
             }
         }
 
-        function openMarkerIn3DStudio(markerId) {
+        function openMarkerIn3DStudio(markerId, stayInsideReview = isReviewModeActive) {
             const marker = loggedMarkers.find(m => m.id === markerId);
             if (!marker) return;
 
@@ -2637,7 +2642,8 @@
             document.getElementById('exitClipScopeBtn').style.display = 'inline-flex';
             document.getElementById('saveClipDrawingsBtn').style.display = 'inline-flex';
 
-            switchMainWorkspace('studio');
+            if (stayInsideReview && isReviewModeActive) enterReviewDrawingMode();
+            else switchMainWorkspace('studio');
             setMasterTimeManual(marker.startTimeInSeconds);
             requestAnimationFrame(() => {
                 const scroll = document.getElementById('tracksScroll');
@@ -2645,11 +2651,17 @@
             });
         }
 
-        function openStudioAtCurrentVideoTime(playerElem) {
+        function openStudioAtCurrentVideoTime(playerElem, stayInsideReview = isReviewModeActive) {
             const currT = playerElem && playerElem.src ? playerElem.currentTime : 0;
+            if (stayInsideReview && playerElem === reviewVideoPlayer) {
+                reviewVideoPlayer.pause();
+                videoPlayer.pause();
+                if (!videoPlayer.src && reviewVideoPlayer.src) videoPlayer.src = reviewVideoPlayer.src;
+                if (videoPlayer.src) videoPlayer.currentTime = currT;
+            }
             const marker = loggedMarkers.find(m => currT >= m.startTimeInSeconds && currT <= m.endTimeInSeconds);
             if (marker) {
-                openMarkerIn3DStudio(marker.id);
+                openMarkerIn3DStudio(marker.id, stayInsideReview);
                 return;
             }
             // When the user opens drawing from the player without a tag, scope the studio to a short clip around that frame.
@@ -2664,7 +2676,8 @@
                 `<span>🎞 Клип: ${formatStudioTime(studioState.clipScopeStart)} – ${formatStudioTime(studioState.clipScopeEnd)}</span>`;
             document.getElementById('exitClipScopeBtn').style.display = 'inline-flex';
             document.getElementById('saveClipDrawingsBtn').style.display = 'none';
-            switchMainWorkspace('studio');
+            if (stayInsideReview && isReviewModeActive) enterReviewDrawingMode();
+            else switchMainWorkspace('studio');
             setMasterTimeManual(currT);
             requestAnimationFrame(() => {
                 const scroll = document.getElementById('tracksScroll');
@@ -2977,7 +2990,57 @@
             }
         }
 
+        function enterReviewDrawingMode() {
+            if (!isReviewModeActive || isReviewDrawingActive) return;
+            reviewVideoPlayer.pause();
+            videoPlayer.pause();
+            if (reviewVideoPlayer.src && videoPlayer.src && Math.abs(reviewVideoPlayer.currentTime - videoPlayer.currentTime) > 0.02) {
+                videoPlayer.currentTime = reviewVideoPlayer.currentTime;
+            }
+            const workspace = document.getElementById('studioWorkspace');
+            const reviewOverlay = document.getElementById('reviewModeOverlay');
+            if (!studioReviewPlaceholder) {
+                studioReviewPlaceholder = document.createComment('studio workspace original location');
+                workspace.parentNode.insertBefore(studioReviewPlaceholder, workspace);
+            }
+            document.getElementById('reviewMainContent').style.display = 'none';
+            reviewOverlay.classList.add('review-drawing-active');
+            reviewOverlay.appendChild(workspace);
+            workspace.style.display = 'flex';
+            document.getElementById('reviewOpenDrawBtn').style.display = 'none';
+            document.getElementById('reviewDrawBackBtn').style.display = 'inline-flex';
+            isReviewDrawingActive = true;
+            currentMainMode = 'studio';
+            pauseStudioPlayback();
+            rebuildTimelineDOM();
+            updatePlayheadGPU();
+        }
+
+        function exitReviewDrawingMode() {
+            if (!isReviewDrawingActive) return;
+            pauseStudioPlayback();
+            if (reviewVideoPlayer.src && videoPlayer.src) {
+                reviewVideoPlayer.currentTime = videoPlayer.currentTime;
+                reviewVideoPlayer.playbackRate = playbackRate;
+            }
+            const workspace = document.getElementById('studioWorkspace');
+            if (studioReviewPlaceholder?.parentNode) {
+                studioReviewPlaceholder.parentNode.insertBefore(workspace, studioReviewPlaceholder.nextSibling);
+                studioReviewPlaceholder.remove();
+            }
+            studioReviewPlaceholder = null;
+            workspace.style.display = 'none';
+            document.getElementById('reviewMainContent').style.display = '';
+            document.getElementById('reviewModeOverlay').classList.remove('review-drawing-active');
+            document.getElementById('reviewOpenDrawBtn').style.display = 'inline-flex';
+            document.getElementById('reviewDrawBackBtn').style.display = 'none';
+            isReviewDrawingActive = false;
+            currentMainMode = 'tagger';
+            renderReviewMarkersTable();
+        }
+
         function toggleReviewMode() {
+            if (isReviewDrawingActive) exitReviewDrawingMode();
             isReviewModeActive = !isReviewModeActive;
             if (isReviewModeActive) {
                 appBody.classList.add('review-mode-active');
@@ -6493,6 +6556,12 @@
                     const recordTag = tagsConfig.find(tag => Number(tag.id) === RECORD_TAG_ID);
                     if (recordTag) logMarker(recordTag, false);
                 }
+                return;
+            }
+
+            if (e.code === 'Escape' && isReviewDrawingActive) {
+                e.preventDefault();
+                exitReviewDrawingMode();
                 return;
             }
 
