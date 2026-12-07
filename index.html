@@ -181,6 +181,24 @@
             cursor: pointer;
         }
 
+        .video-control-select {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+            color: var(--text-muted);
+            font-size: 0.78rem;
+        }
+
+        .video-control-select select {
+            padding: 5px 7px;
+            color: var(--text-color);
+            background: #142128;
+            border: 1px solid var(--panel-border);
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
         .video-wrapper {
             position: relative;
             background-color: #000;
@@ -1842,7 +1860,19 @@
             <div class="review-video-pane">
                 <div class="player-controls-bar" style="width: 100%;">
                     <span><code>Enter</code> Record start/stop, <code>Space</code> / <code>Tab</code> Play/Pause, <code>←/→</code> 5s, <code>↑/↓</code> 1s</span>
-                    <button class="btn btn-primary" onclick="openStudioAtCurrentVideoTime(reviewVideoPlayer)" style="background: #b78103; color: #fff; font-weight: bold;">✏️ Draw on this frame (3D Studio)</button>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <label class="video-control-select">Speed
+                            <select id="reviewPlaybackRateSelect" onchange="setPlaybackRate(this.value)" aria-label="Playback speed">
+                                <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+                            </select>
+                        </label>
+                        <label class="video-control-select">Trackpad
+                            <select id="reviewScrubSensitivitySelect" onchange="setScrubSensitivity(this.value)" aria-label="Trackpad scrubbing sensitivity" title="Seconds moved per 100 pixels of trackpad scroll">
+                                <option value="0.004">Fine</option><option value="0.01" selected>Normal</option><option value="0.02">Fast</option>
+                            </select>
+                        </label>
+                        <button class="btn btn-primary" onclick="openStudioAtCurrentVideoTime(reviewVideoPlayer)" style="background: #b78103; color: #fff; font-weight: bold;">✏️ Draw on this frame (3D Studio)</button>
+                    </div>
                 </div>
                 <div class="video-wrapper">
                     <video id="reviewVideoPlayer" controls></video>
@@ -1936,8 +1966,18 @@
                 </div>
 
                 <div class="player-controls-bar">
-                    <span>Навигация: <code>Enter</code> (Record start/stop), <code>Space</code> / <code>Tab</code> (Play/Pause), <code>Cmd/Ctrl</code> (Popup), <code>F</code> (Fullscreen), <code>←/→</code> (5s), <code>↑/↓</code> (1s), 🖱️ scroll on video (1s)</span>
+                    <span>Навигация: <code>Enter</code> (Record), <code>Space</code> / <code>Tab</code> (Play/Pause), <code>←/→</code> (5s), <code>↑/↓</code> (1s). Тъчпад: скрол хоризонтално или вертикално върху кадъра.</span>
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <label class="video-control-select">Speed
+                            <select id="playbackRateSelect" onchange="setPlaybackRate(this.value)" aria-label="Playback speed">
+                                <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+                            </select>
+                        </label>
+                        <label class="video-control-select">Trackpad
+                            <select id="scrubSensitivitySelect" onchange="setScrubSensitivity(this.value)" aria-label="Trackpad scrubbing sensitivity" title="Seconds moved per 100 pixels of trackpad scroll">
+                                <option value="0.004">Fine</option><option value="0.01" selected>Normal</option><option value="0.02">Fast</option>
+                            </select>
+                        </label>
                         <button class="btn btn-primary" onclick="toggleReviewMode()" style="background: #208080; color: #fff;">🔍 Review Mode</button>
                         <button class="btn btn-secondary" onclick="toggleCustomFullscreen()">⛶ Fullscreen</button>
                         <div class="video-size-slider">
@@ -2806,6 +2846,7 @@
         }
 
         function togglePlay() {
+            resetWheelScrub();
             const activePlayer = isReviewModeActive ? reviewVideoPlayer : videoPlayer;
             if (!activePlayer.src) return;
             if (previewInterval) clearInterval(previewInterval);
@@ -2814,13 +2855,112 @@
         }
 
         function seekVideo(seconds) {
+            resetWheelScrub();
             const activePlayer = isReviewModeActive ? reviewVideoPlayer : videoPlayer;
             if (!activePlayer.src) return;
             if (previewInterval) clearInterval(previewInterval);
             activePlayer.currentTime = Math.max(0, Math.min(activePlayer.duration || 0, activePlayer.currentTime + seconds));
         }
 
-        window.popoutTogglePlayback = togglePlay;          function handleVideoWheelSeek(event) {             if (event.ctrlKey || event.shiftKey || !event.deltaY) return;             if (event.target instanceof Element && event.target.closest('button, input, select, textarea, #timelineBar')) return;              const step = event.deltaY < 0 ? 1 : -1;             if (currentMainMode === 'studio') {                 event.preventDefault();                 if (studioState.isPlaying) pauseStudioPlayback();                 setMasterTimeManual(studioState.masterTime + step);                 return;             }              const activePlayer = isReviewModeActive ? reviewVideoPlayer : videoPlayer;             if (!activePlayer.src) return;             event.preventDefault();             seekVideo(step);         }          videoWrapper.addEventListener('wheel', handleVideoWheelSeek, { passive: false });         document.querySelector('.canvas-wrapper').addEventListener('wheel', handleVideoWheelSeek, { passive: false }); document.querySelector('.review-video-pane .video-wrapper').addEventListener('wheel', handleVideoWheelSeek, { passive: false });
+        let playbackRate = 1;
+        let scrubSecondsPerPixel = 0.01;
+        let wheelScrubContext = null;
+        let wheelScrubTarget = null;
+        let wheelScrubFrame = 0;
+        let wheelScrubResetTimer = null;
+
+        try {
+            const savedRate = Number(localStorage.getItem('tagProPlaybackRate'));
+            const savedScrubSensitivity = Number(localStorage.getItem('tagProScrubSensitivity'));
+            if ([0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].includes(savedRate)) playbackRate = savedRate;
+            if ([0.004, 0.01, 0.02].includes(savedScrubSensitivity)) scrubSecondsPerPixel = savedScrubSensitivity;
+        } catch (_) {}
+
+        function setPlaybackRate(value) {
+            const rate = Number(value);
+            if (![0.25, 0.5, 0.75, 1, 1.25, 1.5, 2].includes(rate)) return;
+            playbackRate = rate;
+            [videoPlayer, reviewVideoPlayer].forEach(player => { player.playbackRate = rate; });
+            ['playbackRateSelect', 'reviewPlaybackRateSelect'].forEach(id => {
+                const select = document.getElementById(id);
+                if (select) select.value = String(rate);
+            });
+            try { localStorage.setItem('tagProPlaybackRate', String(rate)); } catch (_) {}
+        }
+
+        function setScrubSensitivity(value) {
+            const sensitivity = Number(value);
+            if (![0.004, 0.01, 0.02].includes(sensitivity)) return;
+            scrubSecondsPerPixel = sensitivity;
+            ['scrubSensitivitySelect', 'reviewScrubSensitivitySelect'].forEach(id => {
+                const select = document.getElementById(id);
+                if (select) select.value = String(sensitivity);
+            });
+            try { localStorage.setItem('tagProScrubSensitivity', String(sensitivity)); } catch (_) {}
+        }
+
+        setPlaybackRate(playbackRate);
+        setScrubSensitivity(scrubSecondsPerPixel);
+
+        function resetWheelScrub() {
+            if (wheelScrubResetTimer) clearTimeout(wheelScrubResetTimer);
+            wheelScrubResetTimer = null;
+            wheelScrubContext = null;
+            wheelScrubTarget = null;
+        }
+
+        function handleVideoWheelSeek(event) {
+            // Trackpad pixels map proportionally to time so a small gesture moves only a few frames.
+            if (event.ctrlKey || (!event.deltaX && !event.deltaY)) return;
+            if (event.target instanceof Element && event.target.closest('button, input, select, textarea, #timelineBar')) return;
+
+            const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+            const mode = currentMainMode === 'studio' ? 'studio' : 'video';
+            const activePlayer = isReviewModeActive ? reviewVideoPlayer : videoPlayer;
+            if (mode === 'video' && (!activePlayer.src || !Number.isFinite(activePlayer.duration))) return;
+
+            event.preventDefault();
+            if (mode === 'studio') {
+                if (studioState.isPlaying) pauseStudioPlayback();
+            } else if (!activePlayer.paused) {
+                activePlayer.pause();
+            }
+
+            let pixelDelta = delta;
+            if (event.deltaMode === 1) pixelDelta *= (100 / 3); // 3 mouse-wheel lines ≈ 1 second at Normal sensitivity.
+            else if (event.deltaMode === 2) pixelDelta *= 500;
+
+            const context = mode === 'studio' ? 'studio' : activePlayer;
+            const baseTime = mode === 'studio' ? studioState.masterTime : activePlayer.currentTime;
+            if (wheelScrubContext !== context || wheelScrubTarget === null) {
+                wheelScrubContext = context;
+                wheelScrubTarget = baseTime;
+            }
+
+            const maxTime = mode === 'studio' ? getTotalMasterDuration() : activePlayer.duration;
+            wheelScrubTarget = Math.max(0, Math.min(maxTime || 0, wheelScrubTarget - pixelDelta * scrubSecondsPerPixel));
+
+            if (!wheelScrubFrame) {
+                wheelScrubFrame = requestAnimationFrame(() => {
+                    wheelScrubFrame = 0;
+                    if (wheelScrubTarget === null) return;
+                    if (wheelScrubContext === 'studio') {
+                        if (currentMainMode === 'studio') setMasterTimeManual(wheelScrubTarget);
+                    } else if (wheelScrubContext && wheelScrubContext.src) {
+                        wheelScrubContext.currentTime = wheelScrubTarget;
+                    }
+                });
+            }
+
+            if (wheelScrubResetTimer) clearTimeout(wheelScrubResetTimer);
+            wheelScrubResetTimer = setTimeout(resetWheelScrub, 450);
+        }
+
+        videoWrapper.addEventListener('wheel', handleVideoWheelSeek, { passive: false });
+        document.querySelector('.canvas-wrapper').addEventListener('wheel', handleVideoWheelSeek, { passive: false });
+        document.querySelector('.review-video-pane .video-wrapper').addEventListener('wheel', handleVideoWheelSeek, { passive: false });
+
+        window.popoutTogglePlayback = togglePlay;
         window.popoutSeekVideo = seekVideo;
         window.getPopoutPlaybackState = () => {
             const player = isReviewModeActive ? reviewVideoPlayer : videoPlayer;
@@ -2844,6 +2984,7 @@
                 if (videoPlayer.src) {
                     reviewVideoPlayer.src = videoPlayer.src;
                     reviewVideoPlayer.currentTime = videoPlayer.currentTime;
+                    reviewVideoPlayer.playbackRate = playbackRate;
                 }
                 renderReviewMarkersTable();
             } else {
@@ -2878,9 +3019,14 @@
         });
 
         videoPlayer.addEventListener('loadedmetadata', () => {
+            videoPlayer.playbackRate = playbackRate;
             if (popoutWindow && !popoutWindow.closed && popoutWindow.setVideoSource) {
                 popoutWindow.setVideoSource(videoPlayer.currentSrc || videoPlayer.src || '');
             }
+        });
+
+        reviewVideoPlayer.addEventListener('loadedmetadata', () => {
+            reviewVideoPlayer.playbackRate = playbackRate;
         });
 
         function loadSharedVideoFile(file) {
@@ -2888,6 +3034,7 @@
             const fileURL = URL.createObjectURL(file);
             videoPlayer.src = fileURL;
             reviewVideoPlayer.src = fileURL;
+            setPlaybackRate(playbackRate);
             // Do not copy the full match into WebAssembly memory until export is
             // explicitly requested. Preloading large videos can make Safari kill
             // the whole tab before the user starts working.
