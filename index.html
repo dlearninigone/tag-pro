@@ -723,6 +723,67 @@
         .review-mode-active .review-mode-overlay { display: flex; }
         .review-mode-overlay.review-drawing-active { gap: 8px; }
         .review-mode-overlay.review-drawing-active .review-top-bar { flex-shrink: 0; }
+        .review-studio-toolbar,
+        .review-studio-timeline-host { display:none; }
+        .review-mode-overlay.review-drawing-active .review-top-bar { order:0; }
+        .review-drawing-active .review-studio-toolbar {
+            order:1;
+            display:flex; flex:0 0 auto; min-width:0; max-height:102px; overflow:auto hidden;
+            background:#11171d; border:1px solid #2e3946; border-radius:8px; padding:4px 7px;
+            scrollbar-width:thin; scrollbar-color:#526174 #17202a;
+        }
+        .review-draw-toolbar .studio-left {
+            width:max-content; min-width:max-content; height:auto; overflow:visible; flex-direction:row;
+            align-items:center; gap:7px; padding:0; background:transparent; border:0; box-shadow:none;
+        }
+        .review-draw-toolbar .tool-accordion { position:relative; width:126px; overflow:visible; }
+        .review-draw-toolbar .tool-accordion > summary { min-height:48px; padding:6px 8px; }
+        .review-draw-toolbar .tool-accordion > .tactical-grid,
+        .review-draw-toolbar .tool-accordion > .st-preset-bar {
+            display:none; position:fixed; z-index:100001; top:clamp(72px,12vh,112px); left:12px; width:210px;
+            padding:8px; border:1px solid #475569; border-radius:8px; background:#151b23; box-shadow:0 12px 28px #000b;
+        }
+        .review-draw-toolbar .tool-accordion[open] > .tactical-grid,
+        .review-draw-toolbar .tool-accordion[open] > .st-preset-bar { display:grid; }
+        .review-draw-toolbar .draw-tools-heading { width:82px; flex-direction:column; align-items:stretch; gap:3px; }
+        .review-draw-toolbar .draw-tools-title,
+        .review-draw-toolbar .tool-customize-hint { display:none; }
+        .review-draw-toolbar .tool-customize-trigger { padding:8px 7px; font-size:10px; }
+        .review-draw-toolbar .shapes-grid { display:flex; flex-wrap:nowrap; gap:4px; }
+        .review-draw-toolbar .shape-btn { flex:0 0 57px; width:57px; min-height:47px; height:47px; aspect-ratio:auto; padding:3px 1px; border-radius:6px; }
+        .review-draw-toolbar .shape-btn svg { width:19px; height:19px; }
+        .review-draw-toolbar .shape-btn span { font-size:7.5px; line-height:1; }
+        .review-draw-toolbar .st-panel-title { font-size:9px; }
+        .review-drawing-active .review-video-pane { position:relative; justify-content:stretch; align-items:stretch; min-width:0; min-height:0; padding:5px; gap:0; }
+        .review-drawing-active .review-main-content { order:2; min-height:0; }
+        .review-drawing-active .review-video-pane > .player-controls-bar,
+        .review-drawing-active .review-video-pane > .video-wrapper { display:none !important; }
+        .review-drawing-active .review-video-pane > .studio-center { flex:1; width:100%; min-width:0; min-height:0; height:100%; }
+        .review-drawing-active .studio-center .canvas-wrapper { min-height:0; padding:5px; }
+        .review-drawing-active canvas#stageCanvas { max-height:100%; }
+        .review-drawing-active .studio-center .transport-bar { gap:6px; padding:0 7px; }
+        .review-drawing-active .studio-center .transport-bar .btn { padding:5px 8px; font-size:10px; }
+        .review-drawing-active .studio-center .timecode-box { min-width:112px; font-size:10px; }
+        .review-drawing-active .studio-right,
+        .review-drawing-active .studio-right[style] {
+            display:none !important; position:absolute; z-index:70; top:8px; right:8px; bottom:48px;
+            width:min(340px,78%); max-height:none; overflow:auto; border:1px solid #3b4658;
+            border-radius:10px; box-shadow:0 12px 34px #000b;
+        }
+        #reviewVideoPane.review-properties-open .studio-right { display:flex !important; }
+        .review-drawing-active .review-studio-timeline-host {
+            order:3;
+            display:block; flex:0 0 clamp(104px,17vh,164px); min-height:100px; overflow:hidden;
+            margin:0 6px 5px; border:1px solid #2e3946; border-radius:8px;
+        }
+        .review-drawing-active .studio-timeline { height:100%; min-height:0; margin:0; }
+        @media (max-width:760px) {
+            .review-mode-overlay.review-drawing-active { padding:5px; gap:5px; }
+            .review-drawing-active .review-main-content { grid-template-columns:minmax(0,1.7fr) minmax(210px,1fr); gap:5px; }
+            .review-drawing-active .review-table-pane { padding:6px; }
+            .review-draw-toolbar .studio-left { gap:4px; }
+            .review-draw-toolbar .shape-btn { flex-basis:50px; width:50px; }
+        }
 
         .review-top-bar {
             display: flex;
@@ -1769,6 +1830,17 @@
         @media (prefers-reduced-motion: reduce) {
             *,*::before,*::after { transition-duration:.01ms !important; animation-duration:.01ms !important; }
         }
+        #clipExportChoiceOverlay { display:none; position:fixed; inset:0; z-index:360000; align-items:center; justify-content:center; padding:16px; background:#02070bd9; backdrop-filter:blur(5px); }
+        #clipExportChoiceOverlay.open { display:flex; }
+        .clip-export-dialog { width:min(520px,96vw); border:1px solid #335049; border-radius:15px; padding:20px; background:linear-gradient(145deg,#17252a,#111a1f); color:#eef6f4; box-shadow:0 24px 80px #000b; }
+        .clip-export-dialog h2 { margin:0 0 6px; font-size:19px; }
+        .clip-export-dialog > p { margin:0 0 16px; color:#aab8bc; font-size:12px; line-height:1.5; }
+        .clip-export-group { display:grid; gap:8px; margin:0 0 14px; padding:12px; border:1px solid #2d4148; border-radius:10px; background:#101a1f; }
+        .clip-export-group legend { padding:0 5px; color:#8ee4bd; font-size:12px; font-weight:800; }
+        .clip-export-choice { display:flex; align-items:flex-start; gap:9px; color:#e4edf0; font-size:13px; line-height:1.35; cursor:pointer; }
+        .clip-export-choice input { margin-top:2px; accent-color:#39d98a; }
+        .clip-export-note { color:#8da2a8; font-size:11px; line-height:1.4; margin:2px 0 14px; }
+        .clip-export-actions { display:flex; justify-content:flex-end; gap:8px; }
     </style>
 </head>
 <body id="appBody">
@@ -1779,6 +1851,25 @@
             <div class="spinner"></div>
             <h3 id="progressTitle">Cutting video...</h3>
             <p id="progressText" style="font-size: 0.85rem; color: #aaa; margin-top: 8px;">Please wait...</p>
+        </div>
+    </div>
+
+    <div id="clipExportChoiceOverlay" aria-hidden="true">
+        <div class="clip-export-dialog" role="dialog" aria-modal="true" aria-labelledby="clipExportTitle">
+            <h2 id="clipExportTitle">Export selected tags</h2>
+            <p id="clipExportSummary">Choose how to trim the selected tags.</p>
+            <fieldset class="clip-export-group">
+                <legend>Clip layout</legend>
+                <label class="clip-export-choice"><input type="radio" name="clipExportLayout" value="1" checked> <span>One combined clip</span></label>
+                <label class="clip-export-choice"><input type="radio" name="clipExportLayout" value="2"> <span>Separate clips, sorted into folders by tag</span></label>
+            </fieldset>
+            <fieldset class="clip-export-group" id="clipExportDrawingGroup">
+                <legend>Drawings</legend>
+                <label class="clip-export-choice"><input type="radio" name="clipExportDrawings" value="clean" checked> <span>Clean video, without drawings (fast lossless cut)</span></label>
+                <label class="clip-export-choice"><input type="radio" name="clipExportDrawings" value="drawings"> <span>Include saved drawings (records the clip in real time)</span></label>
+            </fieldset>
+            <div class="clip-export-note" id="clipExportNote">Separate clips download as one ZIP. Each tag gets its own folder and numbered filenames.</div>
+            <div class="clip-export-actions"><button class="btn btn-secondary" type="button" onclick="closeClipExportDialog()">Cancel</button><button class="btn btn-primary" type="button" onclick="confirmClipExport()">Export</button></div>
         </div>
     </div>
 
@@ -1853,14 +1944,15 @@
     <div class="review-mode-overlay" id="reviewModeOverlay">
         <div class="review-top-bar">
             <h2>🔍 Review Mode, MP4 Trimming & 3D Drawing</h2>
-            <div style="display: flex; gap: 10px;">
+            <div id="reviewDrawActionButtons" style="display: flex; gap: 10px;">
                 <button class="btn btn-primary" id="reviewOpenDrawBtn" onclick="openStudioAtCurrentVideoTime(reviewVideoPlayer, true)" style="background: linear-gradient(135deg,#79d8ff,#239bd1); color:#000; font-weight:800;">🎨 Draw on this clip</button>
+                <button class="btn btn-secondary" id="reviewPropertiesToggle" onclick="toggleReviewDrawingProperties()" style="display:none;">⚙ Properties</button>
                 <button class="btn btn-secondary" id="reviewDrawBackBtn" onclick="exitReviewDrawingMode()" style="display:none;">↩ Back to Review</button>
                 <button class="btn btn-secondary" onclick="toggleReviewMode()">↩ Back to Tagging</button>
             </div>
         </div>
         <div class="review-main-content" id="reviewMainContent">
-            <div class="review-video-pane">
+            <div class="review-video-pane" id="reviewVideoPane">
                 <div class="player-controls-bar" style="width: 100%;">
                     <span><code>Enter</code> Record start/stop, <code>Space</code> / <code>Tab</code> Play/Pause, <code>←/→</code> 5s, <code>↑/↓</code> 1s</span>
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1922,6 +2014,8 @@
                 </div>
             </div>
         </div>
+        <div class="review-studio-toolbar" id="reviewStudioToolbar" aria-label="Drawing tools"></div>
+        <div class="review-studio-timeline-host" id="reviewStudioTimelineHost" aria-label="Drawing timeline"></div>
     </div>
 
     <!-- ГОРНА НАВИГАЦИЯ -->
@@ -2545,6 +2639,7 @@
         let ffmpegInputLoadPromise = null;
         let ffmpegLoadPromise = null;
         let isMp4ExportInProgress = false;
+        let pendingClipExportMarkers = [];
         function createFFmpegInstance() {
             if (!window.FFmpegWASM || !window.FFmpegWASM.FFmpeg) throw new Error('FFmpeg.wasm библиотеката не е заредена. Провери интернет връзката и презареди страницата.');
             ffmpeg = new window.FFmpegWASM.FFmpeg();
@@ -2997,17 +3092,31 @@
             if (reviewVideoPlayer.src && videoPlayer.src && Math.abs(reviewVideoPlayer.currentTime - videoPlayer.currentTime) > 0.02) {
                 videoPlayer.currentTime = reviewVideoPlayer.currentTime;
             }
-            const workspace = document.getElementById('studioWorkspace');
             const reviewOverlay = document.getElementById('reviewModeOverlay');
-            if (!studioReviewPlaceholder) {
-                studioReviewPlaceholder = document.createComment('studio workspace original location');
-                workspace.parentNode.insertBefore(studioReviewPlaceholder, workspace);
+            const toolbar = document.getElementById('reviewStudioToolbar');
+            const timelineHost = document.getElementById('reviewStudioTimelineHost');
+            const videoPane = document.getElementById('reviewVideoPane');
+            const nodesToMove = [
+                [document.querySelector('#studioWorkspace .studio-left'), toolbar],
+                [document.querySelector('#studioWorkspace .studio-center'), videoPane],
+                [document.querySelector('#studioWorkspace .studio-right'), videoPane],
+                [document.querySelector('#studioWorkspace .studio-timeline'), timelineHost],
+                [document.getElementById('toolCustomizerOverlay'), reviewOverlay],
+                [document.getElementById('exitClipScopeBtn'), document.getElementById('reviewDrawActionButtons')],
+                [document.getElementById('saveClipDrawingsBtn'), document.getElementById('reviewDrawActionButtons')]
+            ];
+            studioReviewPlaceholder = { entries: [] };
+            for (const [node, destination] of nodesToMove) {
+                if (!node || !destination || !node.parentNode) continue;
+                const placeholder = document.createComment(`restore ${node.id || node.className || 'review drawing control'}`);
+                node.parentNode.insertBefore(placeholder, node);
+                studioReviewPlaceholder.entries.push({ node, placeholder });
+                destination.appendChild(node);
             }
-            document.getElementById('reviewMainContent').style.display = 'none';
+            toolbar.classList.add('review-draw-toolbar');
             reviewOverlay.classList.add('review-drawing-active');
-            reviewOverlay.appendChild(workspace);
-            workspace.style.display = 'flex';
             document.getElementById('reviewOpenDrawBtn').style.display = 'none';
+            document.getElementById('reviewPropertiesToggle').style.display = 'inline-flex';
             document.getElementById('reviewDrawBackBtn').style.display = 'inline-flex';
             isReviewDrawingActive = true;
             currentMainMode = 'studio';
@@ -3023,20 +3132,34 @@
                 reviewVideoPlayer.currentTime = videoPlayer.currentTime;
                 reviewVideoPlayer.playbackRate = playbackRate;
             }
-            const workspace = document.getElementById('studioWorkspace');
-            if (studioReviewPlaceholder?.parentNode) {
-                studioReviewPlaceholder.parentNode.insertBefore(workspace, studioReviewPlaceholder.nextSibling);
-                studioReviewPlaceholder.remove();
+            document.getElementById('reviewVideoPane').classList.remove('review-properties-open');
+            if (studioReviewPlaceholder?.entries) {
+                for (const { node, placeholder } of [...studioReviewPlaceholder.entries].reverse()) {
+                    if (placeholder.parentNode) {
+                        placeholder.parentNode.insertBefore(node, placeholder.nextSibling);
+                        placeholder.remove();
+                    }
+                }
             }
             studioReviewPlaceholder = null;
-            workspace.style.display = 'none';
-            document.getElementById('reviewMainContent').style.display = '';
             document.getElementById('reviewModeOverlay').classList.remove('review-drawing-active');
+            document.getElementById('reviewStudioToolbar').classList.remove('review-draw-toolbar');
             document.getElementById('reviewOpenDrawBtn').style.display = 'inline-flex';
+            document.getElementById('reviewPropertiesToggle').style.display = 'none';
+            document.getElementById('reviewPropertiesToggle').textContent = '⚙ Properties';
             document.getElementById('reviewDrawBackBtn').style.display = 'none';
             isReviewDrawingActive = false;
             currentMainMode = 'tagger';
             renderReviewMarkersTable();
+        }
+
+        function toggleReviewDrawingProperties() {
+            if (!isReviewDrawingActive) return;
+            const pane = document.getElementById('reviewVideoPane');
+            const isOpen = pane.classList.toggle('review-properties-open');
+            const button = document.getElementById('reviewPropertiesToggle');
+            button.setAttribute('aria-pressed', String(isOpen));
+            button.textContent = isOpen ? '✕ Hide properties' : '⚙ Properties';
         }
 
         function toggleReviewMode() {
@@ -3780,38 +3903,48 @@
             const marker = loggedMarkers.find(m => m.id === markerId);
             if (!marker) return;
             if (!selectedVideoFile && !videoPlayer.src) return alert("Load a video file first!");
-
-            let includeDrawings = false;
-            if (marker.studioData && marker.studioData.layers && marker.studioData.layers.length > 0) {
-                const choice = prompt(`Този таг има ${marker.studioData.layers.length} запазени рисунки.\n\n1 = БЪРЗО lossless MP4 без рисунки\n2 = Клип с рисунките (запис в реално време)\n\nИзбери 1 или 2:`, '1');
-                if (choice === null) return;
-                includeDrawings = choice.trim() === '2';
-            }
-
-            await executeMarkersMP4Cut([marker], "2", includeDrawings);
+            openClipExportDialog([marker]);
         }
 
         async function cutAndDownloadMP4() {
             const selectedMarkers = loggedMarkers.filter(m => m.selected !== false);
             if (selectedMarkers.length === 0) return alert("No tags selected for trimming!");
             if (!selectedVideoFile && !videoPlayer.src) return alert("Load a video file in the player first!");
-
-            const hasSavedDrawings = selectedMarkers.some(m => m.studioData?.layers?.length);
-            const options = hasSavedDrawings
-                ? '1 = БЪРЗО lossless: всички тагове в един MP4, без рисунки\n2 = БЪРЗО lossless: отделен MP4 за всеки таг, без рисунки\n3 = Отделен клип за всеки таг с рисунките (запис в реално време)'
-                : '1 = БЪРЗО lossless: всички тагове в един MP4\n2 = БЪРЗО lossless: отделен MP4 за всеки таг';
-            const choice = prompt(`Избери как да свалиш таговете:\n\n${options}\n\nВъведи номера:`, '1');
-            if (choice === null) return;
-            const selectedOption = choice.trim();
-            if (hasSavedDrawings && selectedOption === '3') {
-                await executeMarkersMP4Cut(selectedMarkers, '2', true);
-            } else if (selectedOption === '1' || selectedOption === '2') {
-                await executeMarkersMP4Cut(selectedMarkers, selectedOption, false);
-            }
+            openClipExportDialog(selectedMarkers);
         }
 
-        async function recordMarkerWithDrawings(marker, progressText, index, total) {
-            if (!window.MediaRecorder || !stageCanvas.captureStream) throw new Error('Този браузър не поддържа запис на видео с рисунки.');
+        function openClipExportDialog(markers) {
+            pendingClipExportMarkers = [...markers].sort((a, b) => Number(a.startTimeInSeconds) - Number(b.startTimeInSeconds));
+            const hasSavedDrawings = pendingClipExportMarkers.some(marker => marker.studioData?.layers?.length);
+            const overlay = document.getElementById('clipExportChoiceOverlay');
+            const drawingGroup = document.getElementById('clipExportDrawingGroup');
+            const summary = document.getElementById('clipExportSummary');
+            summary.textContent = `${pendingClipExportMarkers.length} selected tag${pendingClipExportMarkers.length === 1 ? '' : 's'}. Choose the output layout and whether to include saved drawings.`;
+            drawingGroup.style.display = hasSavedDrawings ? 'grid' : 'none';
+            document.querySelector('input[name="clipExportDrawings"][value="clean"]').checked = true;
+            document.querySelector('input[name="clipExportDrawings"][value="drawings"]').disabled = !hasSavedDrawings;
+            overlay.classList.add('open');
+            overlay.setAttribute('aria-hidden', 'false');
+            overlay.querySelector('button[onclick="confirmClipExport()"]')?.focus();
+        }
+
+        function closeClipExportDialog() {
+            const overlay = document.getElementById('clipExportChoiceOverlay');
+            overlay.classList.remove('open');
+            overlay.setAttribute('aria-hidden', 'true');
+            pendingClipExportMarkers = [];
+        }
+
+        async function confirmClipExport() {
+            if (!pendingClipExportMarkers.length) return closeClipExportDialog();
+            const markers = pendingClipExportMarkers;
+            const mode = document.querySelector('input[name="clipExportLayout"]:checked')?.value || '1';
+            const includeDrawings = document.querySelector('input[name="clipExportDrawings"]:checked')?.value === 'drawings';
+            closeClipExportDialog();
+            await executeMarkersMP4Cut(markers, mode, includeDrawings);
+        }
+
+        async function prepareMarkerForDrawingExport(marker, progressText, index, total) {
             openMarkerIn3DStudio(marker.id);
             pauseStudioPlayback();
             studioState.loop = false;
@@ -3825,32 +3958,72 @@
             }
             renderStudioScene();
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            progressText.textContent = `Recording drawings ${index}/${total}: ${marker.tagName} (${getMarkerClipDuration(marker).toFixed(1)} sec)`;
+        }
+
+        function createDrawingMediaRecorder() {
+            if (!window.MediaRecorder || !stageCanvas.captureStream) throw new Error('Този браузър не поддържа запис на видео с рисунки.');
             const stream = stageCanvas.captureStream(30);
+            try {
+                const sourceStream = videoPlayer.captureStream?.() || videoPlayer.mozCaptureStream?.();
+                sourceStream?.getAudioTracks().forEach(track => stream.addTrack(track));
+            } catch (_) { /* Keep drawing export usable in browsers without media-element audio capture. */ }
             const mimeCandidates = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
             const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported(type)) || '';
             const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: 10000000 } : {});
             const chunks = [];
-            progressText.textContent = `Запис с рисунки ${index}/${total}: ${marker.tagName} (${(marker.duration || 0).toFixed(1)} сек.)`;
             const result = new Promise((resolve, reject) => {
                 recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
                 recorder.onerror = event => reject(event.error || new Error('Грешка при запис на видеото.'));
                 recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' }));
             });
-            recorder.start(250);
+            return { recorder, result, stream };
+        }
+
+        async function playDrawingSegment(marker, recorder) {
+            if (recorder.state === 'paused') recorder.resume();
             startStudioPlayback();
             await new Promise(resolve => {
                 const check = setInterval(() => {
-                    if (!studioState.isPlaying || studioState.masterTime >= marker.endTimeInSeconds - 0.02) {
+                    if (!studioState.isPlaying || studioState.masterTime >= Number(marker.endTimeInSeconds) - 0.02) {
                         clearInterval(check);
                         pauseStudioPlayback();
-                        if (recorder.state === 'recording') recorder.stop();
                         resolve();
                     }
                 }, 40);
             });
-            const blob = await result;
-            stream.getTracks().forEach(track => track.stop());
-            return { blob, ext: (recorder.mimeType || mimeType).includes('mp4') ? 'mp4' : 'webm' };
+            if (recorder.state === 'recording') recorder.pause();
+        }
+
+        async function recordMarkerWithDrawings(marker, progressText, index, total) {
+            await prepareMarkerForDrawingExport(marker, progressText, index, total);
+            const { recorder, result, stream } = createDrawingMediaRecorder();
+            try {
+                recorder.start(250);
+                await playDrawingSegment(marker, recorder);
+                if (recorder.state !== 'inactive') recorder.stop();
+                const blob = await result;
+                return { blob, ext: (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm' };
+            } finally {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        async function recordMarkersWithDrawings(markersList, progressText) {
+            const { recorder, result, stream } = createDrawingMediaRecorder();
+            try {
+                for (let idx = 0; idx < markersList.length; idx++) {
+                    const marker = markersList[idx];
+                    await prepareMarkerForDrawingExport(marker, progressText, idx + 1, markersList.length);
+                    if (recorder.state === 'inactive') recorder.start(250);
+                    await playDrawingSegment(marker, recorder);
+                }
+                if (recorder.state !== 'inactive') recorder.stop();
+                const blob = await result;
+                return { blob, ext: (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm' };
+            } finally {
+                stream.getTracks().forEach(track => track.stop());
+            }
         }
 
         async function executeMarkersMP4Cut(markersList, mode, includeDrawings = false) {
@@ -3869,19 +4042,34 @@
                 clipScopeStart: studioState.clipScopeStart, clipScopeEnd: studioState.clipScopeEnd,
                 layers: studioState.layers, freezeFrames: studioState.freezeFrames,
                 selectedLayerId: studioState.selectedLayerId, masterTime: studioState.masterTime,
-                loop: studioState.loop, wasPlaying: studioState.isPlaying, videoTime: videoPlayer.currentTime
+                loop: studioState.loop, wasPlaying: studioState.isPlaying, videoTime: videoPlayer.currentTime,
+                wasReviewModeActive: isReviewModeActive, wasReviewDrawingActive: isReviewDrawingActive,
+                reviewTime: reviewVideoPlayer.currentTime
             };
 
             try {
                 if (includeDrawings) {
-                    progressTitle.textContent = 'Създаване на клипове с рисунки...';
-                    for (let idx = 0; idx < markersList.length; idx++) {
-                        const marker = markersList[idx];
-                        const { blob, ext } = await recordMarkerWithDrawings(marker, progressText, idx + 1, markersList.length);
-                        const safeTag = String(marker.tagName || 'tag').replace(/[^a-zA-Z0-9а-яА-Я_-]/g, '_');
-                        downloadBlob(blob, `${idx + 1}_${safeTag}_drawings.${ext}`);
+                    if (mode === '1') {
+                        progressTitle.textContent = 'Recording one combined clip with drawings...';
+                        const { blob, ext } = await recordMarkersWithDrawings(markersList, progressText);
+                        downloadBlob(blob, `Highlight_All_with_drawings.${ext}`);
+                        exportNotice = `✅ Combined clip with drawings is ready (${ext.toUpperCase()}).`;
+                    } else {
+                        progressTitle.textContent = 'Recording separate clips with drawings...';
+                        const entries = [];
+                        const tagSequence = new Map();
+                        for (let idx = 0; idx < markersList.length; idx++) {
+                            const marker = markersList[idx];
+                            const { blob, ext } = await recordMarkerWithDrawings(marker, progressText, idx + 1, markersList.length);
+                            const tagFolder = sanitizeArchiveName(marker.tagName);
+                            const seq = (tagSequence.get(tagFolder) || 0) + 1;
+                            tagSequence.set(tagFolder, seq);
+                            entries.push({ path: `${tagFolder}/${tagFolder}_${String(seq).padStart(3, '0')}_drawings.${ext}`, blob });
+                        }
+                        progressText.textContent = 'Packing tag folders into ZIP...';
+                        downloadBlob(await createZipBlob(entries), 'Tagged_Clips_with_drawings.zip');
+                        exportNotice = '✅ Clips with drawings are ready in a ZIP. Each tag has its own folder and numbered filenames.';
                     }
-                    exportNotice = '✅ Клипът(овете) с рисунки са готови. Форматът зависи от браузъра: MP4 или WebM.';
                     return;
                 }
                 if (!selectedVideoFile) {
@@ -3916,32 +4104,39 @@
                         await ffmpeg.writeFile('concat.txt', new TextEncoder().encode(concatList));
                         await runFFmpegCommand('-f', 'concat', '-safe', '0', '-i', 'concat.txt', '-c', 'copy', 'Highlight_All.mp4');
                         const data = await ffmpeg.readFile('Highlight_All.mp4');
-                        downloadBlob(new Blob([data.buffer], { type: 'video/mp4' }), "Highlight_All.mp4");
+                        downloadBlob(new Blob([data], { type: 'video/mp4' }), "Highlight_All.mp4");
                         for (let idx = 0; idx < markersList.length; idx++) {
                             await deleteFFmpegFile(`part_${idx}.mp4`);
                         }
                         await deleteFFmpegFile('concat.txt');
                         await deleteFFmpegFile('Highlight_All.mp4');
                 } else {
-                        const outputNames = [];
+                        const archiveEntries = [];
+                        const tagSequence = new Map();
                         for (let idx = 0; idx < markersList.length; idx++) {
                             const m = markersList[idx];
                             progressText.textContent = `Изрязване на таг ${idx + 1} от ${markersList.length}: ${m.tagName}...`;
                             const start = Number(m.startTimeInSeconds).toFixed(3);
                             const dur = getMarkerClipDuration(m).toFixed(3);
-                            const safeTag = String(m.tagName || 'tag').replace(/[^a-zA-Z0-9а-яА-Я_-]/g, "_");
-                            const outName = `${idx + 1}_${safeTag}.mp4`;
+                            const safeTag = sanitizeArchiveName(m.tagName);
+                            const seq = (tagSequence.get(safeTag) || 0) + 1;
+                            tagSequence.set(safeTag, seq);
+                            const outName = `tagpart_${idx}.mp4`;
                             await deleteFFmpegFile(outName);
                             await runFFmpegCommand('-ss', `${start}`, '-i', ffmpegInputPath, '-t', `${dur}`, '-c', 'copy', outName);
-                            outputNames.push(outName);
-                        }
-                        for (const outName of outputNames) {
                             const data = await ffmpeg.readFile(outName);
-                            downloadBlob(new Blob([data.buffer], { type: 'video/mp4' }), outName);
+                            archiveEntries.push({
+                                path: `${safeTag}/${safeTag}_${String(seq).padStart(3, '0')}.mp4`,
+                                blob: new Blob([data], { type: 'video/mp4' })
+                            });
                             await deleteFFmpegFile(outName);
                         }
+                        progressText.textContent = 'Packing tag folders into ZIP...';
+                        downloadBlob(await createZipBlob(archiveEntries), 'Tagged_Clips.zip');
                 }
-                exportNotice = '✅ Бързото lossless MP4 изрязване приключи без прекодиране.\n\nЗабележка: бързото копиране може да включи кадри от предишен ключов кадър и затова понякога клипът става по-дълъг от тага.';
+                exportNotice = mode === '1'
+                    ? '✅ The combined MP4 was cut without re-encoding. Stream copy can include an earlier keyframe, so the clip can start slightly before the marker.'
+                    : '✅ Separate MP4 clips are ready in a ZIP, grouped into folders by tag.';
             } catch (err) {
                 console.warn(includeDrawings ? "Annotated export failed:" : "Lossless FFmpeg cut failed:", err);
                 if (!includeDrawings) {
@@ -3970,7 +4165,17 @@
                 if (Math.abs(videoPlayer.currentTime - previousStudioState.videoTime) > 0.1 && Number.isFinite(previousStudioState.videoTime)) {
                     try { videoPlayer.currentTime = previousStudioState.videoTime; } catch (_) {}
                 }
-                switchMainWorkspace(previousStudioState.mode);
+                if (previousStudioState.wasReviewModeActive) {
+                    if (!previousStudioState.wasReviewDrawingActive && isReviewDrawingActive) exitReviewDrawingMode();
+                    if (previousStudioState.wasReviewDrawingActive && !isReviewDrawingActive) enterReviewDrawingMode();
+                    if (Number.isFinite(previousStudioState.reviewTime)) {
+                        try { reviewVideoPlayer.currentTime = previousStudioState.reviewTime; } catch (_) {}
+                    }
+                    currentMainMode = previousStudioState.wasReviewDrawingActive ? 'studio' : 'tagger';
+                } else {
+                    if (isReviewModeActive) toggleReviewMode();
+                    switchMainWorkspace(previousStudioState.mode);
+                }
                 if (previousStudioState.wasPlaying && previousStudioState.mode === 'studio') startStudioPlayback();
                 overlay.style.display = 'none';
                 isMp4ExportInProgress = false;
@@ -4059,6 +4264,124 @@
                 const finalBlob = await finishedPromise;
                 downloadBlob(finalBlob, `Highlight_All.${ext}`);
             }
+        }
+
+        function sanitizeArchiveName(value) {
+            const safe = String(value || 'tag')
+                .normalize('NFKC')
+                .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+                .replace(/\s+/g, '_')
+                .replace(/[. ]+$/g, '')
+                .slice(0, 80);
+            return safe || 'tag';
+        }
+
+        async function createZipBlob(entries) {
+            if (!entries.length) throw new Error('There are no clips to put in the ZIP archive.');
+            if (entries.length > 65535) throw new Error('ZIP archive supports at most 65,535 clips.');
+            const encoder = new TextEncoder();
+            const parts = [];
+            const centralParts = [];
+            let localOffset = 0;
+            const now = new Date();
+            const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | (Math.floor(now.getSeconds() / 2) & 31);
+            const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+            const crcTable = createZipCrcTable();
+
+            for (const entry of entries) {
+                const path = String(entry.path || 'clip.mp4').replace(/\\/g, '/');
+                const nameBytes = encoder.encode(path);
+                const blob = entry.blob instanceof Blob ? entry.blob : new Blob([entry.blob]);
+                if (blob.size > 0xffffffff) throw new Error('One clip is too large for this ZIP format.');
+                const crc = await calculateZipCrc32(blob, crcTable);
+                const local = new Uint8Array(30 + nameBytes.length);
+                const localView = new DataView(local.buffer);
+                localView.setUint32(0, 0x04034b50, true);
+                localView.setUint16(4, 20, true);
+                localView.setUint16(6, 0x0800, true); // UTF-8 filenames
+                localView.setUint16(8, 0, true);      // Store without compression
+                localView.setUint16(10, dosTime, true);
+                localView.setUint16(12, dosDate, true);
+                localView.setUint32(14, crc, true);
+                localView.setUint32(18, blob.size, true);
+                localView.setUint32(22, blob.size, true);
+                localView.setUint16(26, nameBytes.length, true);
+                localView.setUint16(28, 0, true);
+                local.set(nameBytes, 30);
+                parts.push(local, blob);
+
+                const central = new Uint8Array(46 + nameBytes.length);
+                const centralView = new DataView(central.buffer);
+                centralView.setUint32(0, 0x02014b50, true);
+                centralView.setUint16(4, 20, true);
+                centralView.setUint16(6, 20, true);
+                centralView.setUint16(8, 0x0800, true);
+                centralView.setUint16(10, 0, true);
+                centralView.setUint16(12, dosTime, true);
+                centralView.setUint16(14, dosDate, true);
+                centralView.setUint32(16, crc, true);
+                centralView.setUint32(20, blob.size, true);
+                centralView.setUint32(24, blob.size, true);
+                centralView.setUint16(28, nameBytes.length, true);
+                centralView.setUint16(30, 0, true);
+                centralView.setUint16(32, 0, true);
+                centralView.setUint16(34, 0, true);
+                centralView.setUint16(36, 0, true);
+                centralView.setUint32(38, 0, true);
+                centralView.setUint32(42, localOffset, true);
+                central.set(nameBytes, 46);
+                centralParts.push(central);
+
+                localOffset += local.length + blob.size;
+                if (localOffset > 0xffffffff) throw new Error('The ZIP archive exceeds the classic ZIP size limit (4 GB).');
+            }
+
+            const centralOffset = localOffset;
+            let centralSize = 0;
+            for (const header of centralParts) {
+                parts.push(header);
+                centralSize += header.length;
+            }
+            const end = new Uint8Array(22);
+            const endView = new DataView(end.buffer);
+            endView.setUint32(0, 0x06054b50, true);
+            endView.setUint16(4, 0, true);
+            endView.setUint16(6, 0, true);
+            endView.setUint16(8, entries.length, true);
+            endView.setUint16(10, entries.length, true);
+            endView.setUint32(12, centralSize, true);
+            endView.setUint32(16, centralOffset, true);
+            endView.setUint16(20, 0, true);
+            parts.push(end);
+            return new Blob(parts, { type: 'application/zip' });
+        }
+
+        function createZipCrcTable() {
+            const table = new Uint32Array(256);
+            for (let n = 0; n < 256; n++) {
+                let c = n;
+                for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+                table[n] = c >>> 0;
+            }
+            return table;
+        }
+
+        async function calculateZipCrc32(blob, table) {
+            let crc = 0xffffffff;
+            if (blob.stream) {
+                const reader = blob.stream().getReader();
+                try {
+                    while (true) {
+                        const { value, done } = await reader.read();
+                        if (done) break;
+                        for (let i = 0; i < value.length; i++) crc = table[(crc ^ value[i]) & 0xff] ^ (crc >>> 8);
+                    }
+                } finally { reader.releaseLock(); }
+            } else {
+                const bytes = new Uint8Array(await blob.arrayBuffer());
+                for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+            }
+            return (crc ^ 0xffffffff) >>> 0;
         }
 
         function downloadBlob(blob, fileName) {
@@ -6548,6 +6871,11 @@
         document.addEventListener('keydown', e => {
             const activeElem = document.activeElement;
             const isTyping = ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeElem.tagName);
+            if (e.code === 'Escape' && document.getElementById('clipExportChoiceOverlay').classList.contains('open')) {
+                e.preventDefault();
+                closeClipExportDialog();
+                return;
+            }
             if (isTyping) return;
 
             if (e.code === 'Enter' || e.code === 'NumpadEnter') {
