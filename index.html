@@ -1841,7 +1841,7 @@
         <div class="review-main-content">
             <div class="review-video-pane">
                 <div class="player-controls-bar" style="width: 100%;">
-                    <span>Shortcut keyи: <code>Enter</code> / <code>Space</code> / <code>Tab</code> Play/Pause, <code>←/→</code> 5s, <code>↑/↓</code> 1s</span>
+                    <span><code>Enter</code> Record start/stop, <code>Space</code> / <code>Tab</code> Play/Pause, <code>←/→</code> 5s, <code>↑/↓</code> 1s</span>
                     <button class="btn btn-primary" onclick="openStudioAtCurrentVideoTime(reviewVideoPlayer)" style="background: #b78103; color: #fff; font-weight: bold;">✏️ Draw on this frame (3D Studio)</button>
                 </div>
                 <div class="video-wrapper">
@@ -1936,7 +1936,7 @@
                 </div>
 
                 <div class="player-controls-bar">
-                    <span>Навигация: <code>Enter</code> / <code>Space</code> / <code>Tab</code> (Play/Pause), <code>Cmd/Ctrl</code> (Popup), <code>F</code> (Fullscreen), <code>←/→</code> (5s), <code>↑/↓</code> (1s)</span>
+                    <span>Навигация: <code>Enter</code> (Record start/stop), <code>Space</code> / <code>Tab</code> (Play/Pause), <code>Cmd/Ctrl</code> (Popup), <code>F</code> (Fullscreen), <code>←/→</code> (5s), <code>↑/↓</code> (1s)</span>
                     <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                         <button class="btn btn-primary" onclick="toggleReviewMode()" style="background: #208080; color: #fff;">🔍 Review Mode</button>
                         <button class="btn btn-secondary" onclick="toggleCustomFullscreen()">⛶ Fullscreen</button>
@@ -2258,7 +2258,7 @@
 
                 <div class="transport-bar">
                     <button class="btn" id="stepBackBtn">⏮</button>
-                    <button class="btn btn-primary" id="playPauseBtn" style="min-width:105px; justify-content:center;">▶ Play (Enter / Space / Tab)</button>
+                    <button class="btn btn-primary" id="playPauseBtn" style="min-width:105px; justify-content:center;">▶ Play (Space / Tab)</button>
                     <button class="btn" id="stepFwdBtn">⏭</button>
                     <div class="timecode-box" id="timecodeDisplay">00:00.00 / 00:15.00</div>
                     <button class="btn" id="loopToggleBtn">🔁 Loop: ON</button>
@@ -2420,13 +2420,25 @@
             "Lemon": "#c0ca33", "Sand": "#d7ccc8", "Cocoa": "#5d4037", "Cream": "#fff9c4"
         };
 
+        const RECORD_TAG_ID = 0;
+        const recordTagDefaults = { id: RECORD_TAG_ID, name: "Record", color: "Red", lead: 0, lag: "hold", shortcut: "", autoStopOthers: false, subtags: [] };
         const defaultTags = [
+            { ...recordTagDefaults },
             { id: 1, name: "Attack", color: "Green", lead: 5, lag: 3, shortcut: "a", autoStopOthers: false, subtags: ["left", "right", "center"] },
             { id: 2, name: "Transition D-A", color: "Red", lead: 3, lag: 3, shortcut: "t", autoStopOthers: false, subtags: ["defensive third", "middle third", "attacking third"] },
             { id: 3, name: "Foul", color: "Yellow", lead: 3, lag: 2, shortcut: "f", autoStopOthers: false, subtags: [] },
             { id: 4, name: "Shot", color: "Cyan", lead: 4, lag: 2, shortcut: "u", autoStopOthers: false, subtags: [] },
             { id: 5, name: "Pressing", color: "Fuchsia", lead: 0, lag: "hold", shortcut: "p", autoStopOthers: true, subtags: [] }
         ];
+
+        function ensureRecordTagConfig() {
+            if (!Array.isArray(tagsConfig)) tagsConfig = [];
+            let recordTag = tagsConfig.find(tag => Number(tag?.id) === RECORD_TAG_ID);
+            if (!recordTag) recordTag = { ...recordTagDefaults };
+            else Object.assign(recordTag, recordTagDefaults);
+            tagsConfig = [recordTag, ...tagsConfig.filter(tag => Number(tag?.id) !== RECORD_TAG_ID)];
+            return recordTag;
+        }
 
         let currentMainMode = 'tagger';
         let tagsConfig = [];
@@ -2682,6 +2694,9 @@
                 tagsConfig = [...defaultTags];
             }
 
+            ensureRecordTagConfig();
+            saveActiveTagsToStorage();
+
             renderPresetOptions();
             renderTagButtons();
             renderFilterDropdowns();
@@ -2729,6 +2744,7 @@
             const val = presetSelect.value;
             if (val === 'default') tagsConfig = JSON.parse(JSON.stringify(defaultTags));
             else if (savedPresets[val]) tagsConfig = JSON.parse(JSON.stringify(savedPresets[val]));
+            ensureRecordTagConfig();
             activeHoldTags = {};
             saveActiveTagsToStorage();
             renderTagButtons();
@@ -3176,6 +3192,7 @@
 
         function removeTagConfig(tagId, event) {
             if (event) event.stopPropagation();
+            if (Number(tagId) === RECORD_TAG_ID) return alert('Record is a built-in tag and cannot be removed.');
             tagsConfig = tagsConfig.filter(t => t.id !== tagId);
             saveActiveTagsToStorage();
             renderTagButtons();
@@ -3184,6 +3201,7 @@
 
         function openEditTagModal(tagId, event) {
             if (event) event.stopPropagation();
+            if (Number(tagId) === RECORD_TAG_ID) return alert('Record is the built-in start/stop tag.');
             const tag = tagsConfig.find(t => t.id === tagId);
             if (!tag) return;
             document.getElementById('editTagId').value = tag.id;
@@ -3221,6 +3239,7 @@
         }
 
         function handleDragStart(e, tagId) {
+            if (Number(tagId) === RECORD_TAG_ID) { e.preventDefault(); return; }
             draggedTagId = tagId;
             e.target.classList.add('dragging');
             e.dataTransfer.effectAllowed = 'move';
@@ -3233,7 +3252,7 @@
 
         function handleDrop(e, targetTagId) {
             e.preventDefault();
-            if (draggedTagId === null || draggedTagId === targetTagId) return;
+            if (draggedTagId === null || draggedTagId === targetTagId || Number(draggedTagId) === RECORD_TAG_ID || Number(targetTagId) === RECORD_TAG_ID) return;
             const fromIndex = tagsConfig.findIndex(t => t.id === draggedTagId);
             const toIndex = tagsConfig.findIndex(t => t.id === targetTagId);
             if (fromIndex !== -1 && toIndex !== -1) {
@@ -3255,20 +3274,21 @@
 
             tagsConfig.forEach(tag => {
                 const validColor = sanitizeColor(tag.color);
+                const isRecordTag = Number(tag.id) === RECORD_TAG_ID;
                 const isHoldActive = Boolean(activeHoldTags[tag.id]);
-                const infoTxt = tag.lag === "hold" ? (isHoldActive ? "STOP 🔴" : "START") : `-${tag.lead || 0}s/+${tag.lag || 3}s`;
+                const infoTxt = isRecordTag ? (isHoldActive ? "STOP 🔴" : "RECORD") : (tag.lag === "hold" ? (isHoldActive ? "STOP 🔴" : "START") : `-${tag.lead || 0}s/+${tag.lag || 3}s`);
                 let clickTimer = null;
 
                 const btn = document.createElement('button');
                 btn.className = `tag-btn color-${validColor.toLowerCase()} ${isHoldActive ? 'active-hold' : ''}`;
-                btn.draggable = true;
+                btn.draggable = !isRecordTag;
                 btn.onclick = (e) => {
                     if (e.detail === 1) {
-                        clickTimer = setTimeout(() => { logMarker(tag, false); e.target.blur(); }, 230);
+                        clickTimer = setTimeout(() => { logMarker(tag, false); e.currentTarget.blur(); }, 230);
                     } else if (e.detail === 2) {
                         clearTimeout(clickTimer);
                         logMarker(tag, true);
-                        e.target.blur();
+                        e.currentTarget.blur();
                     }
                 };
                 btn.ondragstart = (e) => handleDragStart(e, tag.id);
@@ -3277,10 +3297,10 @@
                 btn.ondragend = (e) => handleDragEnd(e);
 
                 btn.innerHTML = `
-                    <button class="remove-tag-btn" onclick="removeTagConfig(${tag.id}, event)">&times;</button>
-                    <button class="edit-tag-btn" onclick="openEditTagModal(${tag.id}, event)">✏️</button>
+                    ${isRecordTag ? '' : `<button class="remove-tag-btn" onclick="removeTagConfig(${tag.id}, event)">&times;</button>
+                    <button class="edit-tag-btn" onclick="openEditTagModal(${tag.id}, event)">✏️</button>`}
                     <span>${tag.name}</span>
-                    ${tag.shortcut ? `<span class="shortcut-badge">${tag.shortcut.toUpperCase()}</span>` : ''}
+                    ${isRecordTag ? '<span class="shortcut-badge">ENTER</span>' : (tag.shortcut ? `<span class="shortcut-badge">${tag.shortcut.toUpperCase()}</span>` : '')}
                     <span class="offset-badge">${infoTxt}</span>
                 `;
                 tagButtonsGrid.appendChild(btn);
@@ -3289,16 +3309,16 @@
                 btnFs.className = `tag-btn color-${validColor.toLowerCase()} ${isHoldActive ? 'active-hold' : ''}`;
                 btnFs.onclick = (e) => {
                     if (e.detail === 1) {
-                        clickTimer = setTimeout(() => { logMarker(tag, false); e.target.blur(); }, 230);
+                        clickTimer = setTimeout(() => { logMarker(tag, false); e.currentTarget.blur(); }, 230);
                     } else if (e.detail === 2) {
                         clearTimeout(clickTimer);
                         logMarker(tag, true);
-                        e.target.blur();
+                        e.currentTarget.blur();
                     }
                 };
                 btnFs.innerHTML = `
                     <span>${tag.name}</span>
-                    ${tag.shortcut ? `<span class="shortcut-badge">${tag.shortcut.toUpperCase()}</span>` : ''}
+                    ${isRecordTag ? '<span class="shortcut-badge">ENTER</span>' : (tag.shortcut ? `<span class="shortcut-badge">${tag.shortcut.toUpperCase()}</span>` : '')}
                     <span class="offset-badge">${infoTxt}</span>
                 `;
                 tagButtonsGridFs.appendChild(btnFs);
@@ -4110,7 +4130,7 @@
             buttonsPopoutWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Тагове — втори екран</title><style>
                 *{box-sizing:border-box}html,body{height:100%;overscroll-behavior:contain}body{margin:0;padding:clamp(8px,2vw,20px);background:#081116;color:#eef5f8;font:16px -apple-system,BlinkMacSystemFont,sans-serif;display:flex;flex-direction:column;gap:10px;touch-action:pan-y}header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}.transport{display:flex;align-items:center;gap:6px;min-width:0}.transport button{border:1px solid #36515d;background:#172630;color:#fff;border-radius:10px;min-width:48px;min-height:46px;padding:5px 10px;font-size:15px;font-weight:700;touch-action:manipulation}.transport button:active{background:#087447}.transport .play{min-width:58px;background:#087447}.transport-time{font:12px ui-monospace,monospace;color:#96aab4;min-width:88px;text-align:center}.full{border:1px solid #36515d;background:#172630;color:#fff;border-radius:10px;min-width:48px;min-height:44px;font-size:20px;touch-action:manipulation}.grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));grid-auto-rows:minmax(94px,1fr);gap:clamp(8px,1.6vw,14px);align-content:stretch}.tag{min-width:0;min-height:76px;border:1px solid #ffffff40;border-radius:14px;color:#fff;font-size:clamp(18px,3vw,30px);font-weight:750;cursor:pointer;padding:12px;background:#174a70;box-shadow:0 5px 16px #0004;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.tag:active{transform:scale(.98);filter:brightness(1.18)}.tag.recording{background:#c62828!important;border:2px solid #ff5252;box-shadow:0 0 14px #ff1744,0 0 30px #ff174488;animation:tagRecordingPulse .7s infinite alternate}.sub{display:block;font-size:clamp(11px,1.5vw,15px);font-weight:500;opacity:.85;margin-top:5px}.hold{outline:2px solid #fbbf24}.empty{color:#96aab4;padding:24px;text-align:center}.recent{flex:none;border-top:1px solid #29404b;padding-top:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.recent:empty{display:none}.recent-card{min-width:0;background:#111c23;border:1px solid #263945;border-left:4px solid #39d98a;border-radius:10px;padding:9px;display:grid;grid-template-columns:1fr auto;gap:5px}.recent-title{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.recent-time{color:#96aab4;font-size:12px}.recent-comment{color:#bfd0d5;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.recent-actions{display:flex;gap:5px;align-items:center}.recent-actions button{border:0;background:#24343c;color:white;border-radius:8px;min-width:42px;min-height:40px;font-size:17px;touch-action:manipulation}.recent-actions button.active{background:#087447}.recent-actions button.bad.active{background:#9f2525}.comment-editor{grid-column:1/-1;display:flex;gap:6px}.comment-editor textarea{flex:1;min-width:0;min-height:46px;background:#0a1419;color:white;border:1px solid #36515d;border-radius:8px;padding:8px;font:inherit}.comment-editor button{min-height:44px;border:0;border-radius:8px;padding:0 14px;background:#087447;color:white;touch-action:manipulation}@keyframes tagRecordingPulse{from{filter:brightness(.88)}to{filter:brightness(1.3)}}@media(max-width:540px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(90px,1fr)}.recent-card{grid-template-columns:1fr}.recent-actions{justify-content:flex-end}}
                 </style></head><body><header><div class="transport"><button type="button" data-seek="-5" aria-label="Назад 5 секунди">−5s</button><button type="button" data-seek="-1" aria-label="Назад 1 секунда">−1s</button><button type="button" id="transportPlay" class="play" aria-label="Старт или пауза">▶</button><button type="button" data-seek="1" aria-label="Напред 1 секунда">+1s</button><button type="button" data-seek="5" aria-label="Напред 5 секунди">+5s</button><span class="transport-time" id="transportTime">00:00 / 00:00</span></div><button class="full" id="full" title="Цял екран" aria-label="Цял екран">⛶</button></header><div class="grid" id="grid"></div><div class="recent" id="recent"></div><script>
-                let tags=[],scale=2;const host=document.querySelector('#grid'),recent=document.querySelector('#recent');function updateButtonsSize(v){scale=Number(v)||2;draw()}function updateButtonsData(data){tags=Array.isArray(data)?data:[];draw()}function draw(){host.replaceChildren();host.style.gridTemplateColumns=scale===1?'repeat(auto-fit,minmax(min(170px,100%),1fr))':scale===3?'repeat(auto-fit,minmax(min(300px,100%),1fr))':'repeat(auto-fit,minmax(min(230px,100%),1fr))';if(!tags.length){host.innerHTML='<div class="empty">Няма създадени тагове.</div>';return}tags.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tag'+(t.lag==='hold'?' hold':'')+(t.isRecording?' recording':'');b.style.background=t.color&&/^#[0-9a-f]{6}$/i.test(t.color)?t.color:({blue:'#1677b8',cyan:'#0891b2',green:'#15803d',yellow:'#a16207',red:'#b91c1c',pink:'#be185d',purple:'#7e22ce',fuchsia:'#a21caf',rose:'#be123c',lavender:'#6d5bd0',sky:'#0369a1',mint:'#047857',lemon:'#65a30d',sand:'#a16207',cocoa:'#78350f',cream:'#8b7355'}[(t.color||'').toLowerCase()]||'#176545');b.append(document.createTextNode(t.name||'Таг'));const sub=document.createElement('span');sub.className='sub';sub.textContent=t.isRecording?'● ЗАПИСВА · натисни за стоп':(t.lag==='hold'?'START / STOP':('-'+(t.lead||0)+'s / +'+(t.lag||3)+'s'));b.append(sub);b.addEventListener('click',()=>{if(window.opener&&!window.opener.closed)window.opener.logMarkerById(t.id,false)});host.append(b)})}function updateRecent(){if(!window.opener||window.opener.closed||!window.opener.getRecentTagCards)return;const cards=window.opener.getRecentTagCards();recent.replaceChildren();cards.forEach(m=>{const card=document.createElement('section');card.className='recent-card';card.style.borderLeftColor=m.color;const info=document.createElement('div'),title=document.createElement('div'),time=document.createElement('div');title.className='recent-title';title.textContent=(m.tagName||'Таг')+(m.subtag?' · '+m.subtag:'');time.className='recent-time';time.textContent=m.timecode||'';info.append(title,time);if(m.comment){const c=document.createElement('div');c.className='recent-comment';c.textContent=m.comment;info.append(c)}const actions=document.createElement('div');actions.className='recent-actions';[['👍','like'],['👎','dislike'],['💬','comment']].forEach(([txt,kind])=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.title=kind;b.className=(kind==='dislike'?'bad ':'')+((m.rating===kind)?'active':'');b.onclick=()=>{if(!window.opener||window.opener.closed)return;if(kind==='like'||kind==='dislike'){window.opener.blindSetRating(m.id,kind);updateRecent();return}const old=card.querySelector('.comment-editor');if(old){old.remove();return}const editor=document.createElement('div');editor.className='comment-editor';const input=document.createElement('textarea');input.value=m.comment||'';input.placeholder='Коментар';const save=document.createElement('button');save.type='button';save.textContent='Запази';save.onclick=()=>{window.opener.blindEditComment(m.id,input.value);updateRecent()};editor.append(input,save);card.append(editor);input.focus()};actions.append(b)});card.append(info,actions);recent.append(card)})}document.querySelectorAll('[data-seek]').forEach(b=>b.addEventListener('click',()=>{if(window.opener&&!window.opener.closed)window.opener.popoutSeekVideo(Number(b.dataset.seek))}));document.querySelector('#transportPlay').onclick=()=>{if(window.opener&&!window.opener.closed)window.opener.popoutTogglePlayback();updateTransport()};const fmtTime=n=>{n=Math.max(0,Math.floor(n||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};function updateTransport(){const api=window.opener&&!window.opener.closed?window.opener:null;if(!api||!api.getPopoutPlaybackState)return;const s=api.getPopoutPlaybackState(),play=document.querySelector('#transportPlay');play.textContent=s.paused?'▶':'⏸';play.disabled=!s.hasVideo;document.querySelectorAll('[data-seek]').forEach(b=>b.disabled=!s.hasVideo);document.querySelector('#transportTime').textContent=fmtTime(s.currentTime)+' / '+fmtTime(s.duration)}document.querySelector('#full').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(_){}};window.updateButtonsData=updateButtonsData;window.updateButtonsSize=updateButtonsSize;window.updateRecent=updateRecent;updateTransport();setInterval(updateTransport,250);window.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})});
+                let tags=[],scale=2;const host=document.querySelector('#grid'),recent=document.querySelector('#recent');function updateButtonsSize(v){scale=Number(v)||2;draw()}function updateButtonsData(data){tags=Array.isArray(data)?data:[];draw()}function draw(){host.replaceChildren();host.style.gridTemplateColumns=scale===1?'repeat(auto-fit,minmax(min(170px,100%),1fr))':scale===3?'repeat(auto-fit,minmax(min(300px,100%),1fr))':'repeat(auto-fit,minmax(min(230px,100%),1fr))';if(!tags.length){host.innerHTML='<div class="empty">Няма създадени тагове.</div>';return}tags.forEach(t=>{const b=document.createElement('button');b.type='button';b.className='tag'+(t.lag==='hold'?' hold':'')+(t.isRecording?' recording':'');b.style.background=t.color&&/^#[0-9a-f]{6}$/i.test(t.color)?t.color:({blue:'#1677b8',cyan:'#0891b2',green:'#15803d',yellow:'#a16207',red:'#b91c1c',pink:'#be185d',purple:'#7e22ce',fuchsia:'#a21caf',rose:'#be123c',lavender:'#6d5bd0',sky:'#0369a1',mint:'#047857',lemon:'#65a30d',sand:'#a16207',cocoa:'#78350f',cream:'#8b7355'}[(t.color||'').toLowerCase()]||'#176545');b.append(document.createTextNode(t.name||'Таг'));const sub=document.createElement('span');sub.className='sub';sub.textContent=t.isRecording?(Number(t.id)===0?'● RECORD · ENTER за стоп':'● ЗАПИСВА · натисни за стоп'):(Number(t.id)===0?'ENTER · START / STOP':(t.lag==='hold'?'START / STOP':('-'+(t.lead||0)+'s / +'+(t.lag||3)+'s')));b.append(sub);b.addEventListener('click',()=>{if(window.opener&&!window.opener.closed)window.opener.logMarkerById(t.id,false)});host.append(b)})}function updateRecent(){if(!window.opener||window.opener.closed||!window.opener.getRecentTagCards)return;const cards=window.opener.getRecentTagCards();recent.replaceChildren();cards.forEach(m=>{const card=document.createElement('section');card.className='recent-card';card.style.borderLeftColor=m.color;const info=document.createElement('div'),title=document.createElement('div'),time=document.createElement('div');title.className='recent-title';title.textContent=(m.tagName||'Таг')+(m.subtag?' · '+m.subtag:'');time.className='recent-time';time.textContent=m.timecode||'';info.append(title,time);if(m.comment){const c=document.createElement('div');c.className='recent-comment';c.textContent=m.comment;info.append(c)}const actions=document.createElement('div');actions.className='recent-actions';[['👍','like'],['👎','dislike'],['💬','comment']].forEach(([txt,kind])=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.title=kind;b.className=(kind==='dislike'?'bad ':'')+((m.rating===kind)?'active':'');b.onclick=()=>{if(!window.opener||window.opener.closed)return;if(kind==='like'||kind==='dislike'){window.opener.blindSetRating(m.id,kind);updateRecent();return}const old=card.querySelector('.comment-editor');if(old){old.remove();return}const editor=document.createElement('div');editor.className='comment-editor';const input=document.createElement('textarea');input.value=m.comment||'';input.placeholder='Коментар';const save=document.createElement('button');save.type='button';save.textContent='Запази';save.onclick=()=>{window.opener.blindEditComment(m.id,input.value);updateRecent()};editor.append(input,save);card.append(editor);input.focus()};actions.append(b)});card.append(info,actions);recent.append(card)})}document.querySelectorAll('[data-seek]').forEach(b=>b.addEventListener('click',()=>{if(window.opener&&!window.opener.closed)window.opener.popoutSeekVideo(Number(b.dataset.seek))}));document.querySelector('#transportPlay').onclick=()=>{if(window.opener&&!window.opener.closed)window.opener.popoutTogglePlayback();updateTransport()};const fmtTime=n=>{n=Math.max(0,Math.floor(n||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};function updateTransport(){const api=window.opener&&!window.opener.closed?window.opener:null;if(!api||!api.getPopoutPlaybackState)return;const s=api.getPopoutPlaybackState(),play=document.querySelector('#transportPlay');play.textContent=s.paused?'▶':'⏸';play.disabled=!s.hasVideo;document.querySelectorAll('[data-seek]').forEach(b=>b.disabled=!s.hasVideo);document.querySelector('#transportTime').textContent=fmtTime(s.currentTime)+' / '+fmtTime(s.duration)}document.querySelector('#full').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(_){}};window.updateButtonsData=updateButtonsData;window.updateButtonsSize=updateButtonsSize;window.updateRecent=updateRecent;updateTransport();setInterval(updateTransport,250);window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;if(e.code==='Enter'||e.code==='NumpadEnter'){if(e.repeat)return;const recordTag=tags.find(t=>Number(t.id)===0);if(recordTag&&window.opener&&!window.opener.closed){e.preventDefault();window.opener.logMarkerById(recordTag.id,false)}return}if(e.key==='Escape'&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})});
                 <\/script></body></html>`);
             buttonsPopoutWindow.document.close();
             buttonsPopoutWindow.updateButtonsData(tagsConfig.map(tag => ({ ...tag, isRecording: Boolean(activeHoldTags[tag.id]) })));
@@ -4243,7 +4263,7 @@
             <div class="controls"><button id="start">▶ Start / Resume</button><button id="pause">⏸ Pause</button><button id="reset">↺ Reset</button></div>
             <div class="count" id="blindCount">0 тага</div><textarea id="comment" placeholder="Comment за следващия таг (по избор)"></textarea><div class="tags" id="tags"></div>
             <section class="recent"><h2>Last 5 tags</h2><div class="timeaxis"><span id="timelineStart">00:00.00</span><span id="timelineEnd">00:00.00</span></div><div class="timeline" id="recentTimeline"></div><div class="recent-list" id="recentList"></div></section>
-            <div class="hint">The timer starts when you press a tag or Start for the first time. Video is not required.</div>
+                <div class="hint">Enter starts/stops Record. The timer starts when you press a tag or Start for the first time. Video is not required.</div>
             <script>
                 const openerApi=window.opener;
                 let elapsedBase=0, runningSince=null;
@@ -4315,8 +4335,8 @@
                 document.getElementById('blindFullscreen').onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(_){}};
                 const list=document.getElementById('tags');let tags=[],tagSignature='';
                 const tagNow=tag=>{startTimer();openerApi.blindTagAt(tag.id,document.getElementById('comment').value,elapsed());document.getElementById('comment').value='';refresh()};
-                const refreshTags=()=>{const next=openerApi.getBlindTagOptions(),signature=JSON.stringify(next);if(signature===tagSignature)return;tagSignature=signature;tags=next;list.replaceChildren();tags.forEach(tag=>{const b=document.createElement('button');b.type='button';b.className='tag'+(tag.recording?' recording':'');b.textContent=tag.name+(tag.shortcut?'  ['+tag.shortcut+']':'')+(tag.recording?'  ● ЗАПИСВА':'');b.style.background=tag.color;b.onclick=()=>tagNow(tag);list.appendChild(b)})};
-                window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;const tag=tags.find(t=>t.shortcut&&t.shortcut.toLowerCase()===e.key.toLowerCase());if(tag){e.preventDefault();tagNow(tag)}});
+                const refreshTags=()=>{const next=openerApi.getBlindTagOptions(),signature=JSON.stringify(next);if(signature===tagSignature)return;tagSignature=signature;tags=next;list.replaceChildren();tags.forEach(tag=>{const b=document.createElement('button');b.type='button';b.className='tag'+(tag.recording?' recording':'');b.textContent=tag.name+(Number(tag.id)===0?'  [ENTER]':(tag.shortcut?'  ['+tag.shortcut+']':''))+(tag.recording?'  ● ЗАПИСВА':'');b.style.background=tag.color;b.onclick=()=>tagNow(tag);list.appendChild(b)})};
+                window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;if(e.code==='Enter'||e.code==='NumpadEnter'){e.preventDefault();if(e.repeat)return;const recordTag=tags.find(t=>Number(t.id)===0)||openerApi.getBlindTagOptions().find(t=>Number(t.id)===0);if(recordTag)tagNow(recordTag);return}const tag=tags.find(t=>t.shortcut&&t.shortcut.toLowerCase()===e.key.toLowerCase());if(tag){e.preventDefault();tagNow(tag)}});
                 refresh();setInterval(()=>{refreshTags();refresh()},250);
             <\/script></body></html>`);
             doc.close();
@@ -5217,7 +5237,7 @@
 
         function startStudioPlayback() {
             studioState.isPlaying = true;
-            document.getElementById('playPauseBtn').textContent = '⏸ Pause (Enter / Space / Tab)';
+            document.getElementById('playPauseBtn').textContent = '⏸ Pause (Space / Tab)';
             const mapping = mapMasterToVideo(studioState.masterTime);
             if (studioState.hasRealVideo && !mapping.activeFreeze) {
                 safeSeekVideo(mapping.videoTime);
@@ -5227,7 +5247,7 @@
 
         function pauseStudioPlayback() {
             studioState.isPlaying = false;
-            document.getElementById('playPauseBtn').textContent = '▶ Play (Enter / Space / Tab)';
+            document.getElementById('playPauseBtn').textContent = '▶ Play (Space / Tab)';
             if (studioState.hasRealVideo && !videoPlayer.paused) videoPlayer.pause();
         }
 
@@ -6320,8 +6340,17 @@
             const isTyping = ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeElem.tagName);
             if (isTyping) return;
 
+            if (e.code === 'Enter' || e.code === 'NumpadEnter') {
+                e.preventDefault();
+                if (!e.repeat && !isReviewModeActive && videoPlayer.src) {
+                    const recordTag = tagsConfig.find(tag => Number(tag.id) === RECORD_TAG_ID);
+                    if (recordTag) logMarker(recordTag, false);
+                }
+                return;
+            }
+
             if (currentMainMode === 'studio') {
-                if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Tab') { e.preventDefault(); toggleStudioPlayback(); }
+                if (e.code === 'Space' || e.code === 'Tab') { e.preventDefault(); toggleStudioPlayback(); }
                 else if (e.key === 'f' || e.key === 'F') addFreezeFrameAtCurrentTime();
                 else if (e.key === 'k' || e.key === 'K') triggerManualKeyframe();
                 else if (e.key === 'v' || e.key === 'V') setActiveTool('select');
@@ -6342,7 +6371,7 @@
                 return;
             }
             if (activePlayer.src) {
-                if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Tab') { e.preventDefault(); togglePlay(); return; }
+                if (e.code === 'Space' || e.code === 'Tab') { e.preventDefault(); togglePlay(); return; }
                 if (e.code === 'ArrowLeft') { e.preventDefault(); seekVideo(-5); return; }
                 if (e.code === 'ArrowRight') { e.preventDefault(); seekVideo(5); return; }
                 if (e.code === 'ArrowUp') { e.preventDefault(); seekVideo(1); return; }

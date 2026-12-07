@@ -10,6 +10,8 @@ Match Tagger — GitHub Pages
 5. В Build and deployment избери Deploy from a branch, после main и /(root), и натисни Save.
 6. След публикуването адресът е https://dlearninigone.github.io/tag-pro/ .
 
+Клавиши: Enter започва/спира таг Record; Space и Tab пускат/спират видеото. В прозореца Blind Tagging Enter също започва/спира Record.
+
 Важно:
 - Ако хранилището е публично, всеки може да отвори сайта и да види файловете на програмата.
 - Видеото се избира от устройството и се обработва в браузъра; не се качва на GitHub Pages.
