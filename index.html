@@ -1372,6 +1372,32 @@
             border-color: var(--studio-accent);
             background: rgba(121,216,255, 0.12);
         }
+        .layer-delete-btn {
+            flex: 0 0 auto;
+            width: 25px;
+            height: 24px;
+            padding: 0;
+            border: 1px solid rgba(248,113,113,.42);
+            border-radius: 6px;
+            color: #fecaca;
+            background: rgba(127,29,29,.25);
+            cursor: pointer;
+        }
+        .layer-delete-btn:hover { color:#fff; background:#b91c1c; }
+        .freeze-delete-btn {
+            flex: 0 0 auto;
+            width: 18px;
+            height: 18px;
+            padding: 0;
+            border: 1px solid rgba(254,202,202,.55);
+            border-radius: 4px;
+            color: #fff;
+            background: rgba(127,29,29,.72);
+            font-size: 13px;
+            line-height: 15px;
+            cursor: pointer;
+        }
+        .freeze-delete-btn:hover { background:#b91c1c; }
 
         /* TIMELINE */
         .studio-timeline {
@@ -2717,20 +2743,19 @@
             }
         }
 
-        function openMarkerIn3DStudio(markerId, stayInsideReview = isReviewModeActive) {
+        function openMarkerIn3DStudio(markerId, stayInsideReview = isReviewModeActive, options = {}) {
             const marker = loggedMarkers.find(m => m.id === markerId);
             if (!marker) return;
 
             studioState.activeMarkerId = marker.id;
-            studioState.clipScopeStart = marker.startTimeInSeconds;
-            studioState.clipScopeEnd = marker.endTimeInSeconds;
-
-            if (marker.studioData && marker.studioData.layers) {
-                studioState.layers = JSON.parse(JSON.stringify(marker.studioData.layers));
-            } else {
-                studioState.layers = [];
-                studioState.freezeFrames = [];
-            }
+            studioState.layers = JSON.parse(JSON.stringify(marker.studioData?.layers || []));
+            studioState.freezeFrames = (marker.studioData?.freezeFrames || []).map(frame => ({ ...frame, cachedCanvas: null }));
+            studioState.selectedFreezeId = null;
+            const freezeFramesReady = studioState.freezeFrameLoadPromise = Promise.all(studioState.freezeFrames.map(restoreFreezeFrameCanvas));
+            freezeFramesReady.catch(err => console.warn('Could not restore a saved freeze frame:', err));
+            const clipRange = getMarkerDrawingRange(marker);
+            studioState.clipScopeStart = clipRange.startMaster;
+            studioState.clipScopeEnd = clipRange.endMaster;
 
             document.getElementById('studioActiveClipBanner').innerHTML =
                 `<span>🎯 Таг: <b>${marker.tagName}</b> (${marker.timecode} — ${marker.duration.toFixed(1)}s)</span>`;
@@ -2739,11 +2764,20 @@
 
             if (stayInsideReview && isReviewModeActive) enterReviewDrawingMode();
             else switchMainWorkspace('studio');
-            setMasterTimeManual(marker.startTimeInSeconds);
-            if (stayInsideReview && isReviewModeActive) startStudioPlayback();
+            setMasterTimeManual(clipRange.startMaster);
+            if (stayInsideReview && isReviewModeActive && options.autoplay !== false) {
+                if (studioState.freezeFrames.length) {
+                    freezeFramesReady.then(() => {
+                        if (studioState.activeMarkerId === marker.id && isReviewDrawingActive) startStudioPlayback();
+                    }).catch(err => {
+                        console.warn('Could not restore a saved freeze frame:', err);
+                        if (studioState.activeMarkerId === marker.id && isReviewDrawingActive) startStudioPlayback();
+                    });
+                } else startStudioPlayback();
+            }
             requestAnimationFrame(() => {
                 const scroll = document.getElementById('tracksScroll');
-                scroll.scrollLeft = Math.max(0, marker.startTimeInSeconds * studioState.pxPerSec - 24);
+                scroll.scrollLeft = Math.max(0, clipRange.startMaster * studioState.pxPerSec - 24);
             });
         }
 
@@ -2768,6 +2802,7 @@
             studioState.clipScopeEnd = studioState.clipScopeStart + clipLength;
             studioState.layers = [];
             studioState.freezeFrames = [];
+            studioState.selectedFreezeId = null;
             document.getElementById('studioActiveClipBanner').innerHTML =
                 `<span>🎞 Клип: ${formatStudioTime(studioState.clipScopeStart)} – ${formatStudioTime(studioState.clipScopeEnd)}</span>`;
             document.getElementById('exitClipScopeBtn').style.display = 'inline-flex';
@@ -2803,15 +2838,37 @@
                 delete copy.cutoutCanvas;
                 return copy;
             });
+            const clipStart = Number(marker.startTimeInSeconds) || 0;
+            const clipEnd = Number(marker.endTimeInSeconds) || clipStart;
+            const serializableFreezeFrames = studioState.freezeFrames
+                .filter(frame => frame.videoTime >= clipStart - 0.001 && frame.videoTime <= clipEnd + 0.001)
+                .map(frame => {
+                    let imageDataUrl = frame.imageDataUrl || '';
+                    if (frame.cachedCanvas) {
+                        try { imageDataUrl = frame.cachedCanvas.toDataURL('image/jpeg', 0.82); }
+                        catch (err) { console.warn('Could not save freeze-frame image data:', err); }
+                    }
+                    return {
+                        id: frame.id,
+                        videoTime: frame.videoTime,
+                        duration: frame.duration,
+                        imageDataUrl
+                    };
+                });
 
             marker.studioData = {
                 layers: JSON.parse(JSON.stringify(serializableLayers)),
+                freezeFrames: serializableFreezeFrames,
                 savedAt: Date.now()
             };
-            saveMarkersToStorage();
+            let saved = true;
+            try { saveMarkersToStorage(); }
+            catch (err) { saved = false; console.warn('Could not persist marker drawings:', err); }
             renderMarkersTable();
             renderReviewMarkersTable();
-            alert(`✅ 3D рисунките (${serializableLayers.length} слоя) са запазени към тага "${marker.tagName}"!`);
+            alert(saved
+                ? `✅ Запазени са ${serializableLayers.length} слоя и ${serializableFreezeFrames.length} freeze кадъра към тага "${marker.tagName}"!`
+                : `Рисунките са в програмата, но браузърът не успя да ги запази локално. Освободи място в хранилището и опитай пак.`);
         }
 
         // =========================================================================
@@ -3961,11 +4018,15 @@
         }
 
         async function prepareMarkerForDrawingExport(marker, progressText, index, total) {
-            openMarkerIn3DStudio(marker.id);
+            openMarkerIn3DStudio(marker.id, isReviewModeActive, { autoplay: false });
             pauseStudioPlayback();
+            await (studioState.freezeFrameLoadPromise || Promise.all(studioState.freezeFrames.map(restoreFreezeFrameCanvas)));
             studioState.loop = false;
-            setMasterTimeManual(marker.startTimeInSeconds);
-            const mapping = mapMasterToVideo(marker.startTimeInSeconds);
+            const range = getMarkerDrawingRange(marker);
+            studioState.clipScopeStart = range.startMaster;
+            studioState.clipScopeEnd = range.endMaster;
+            setMasterTimeManual(range.startMaster);
+            const mapping = mapMasterToVideo(range.startMaster);
             if (studioState.hasRealVideo && !mapping.activeFreeze && Math.abs(videoPlayer.currentTime - mapping.videoTime) > 0.03) {
                 await new Promise(resolve => {
                     const timer = setTimeout(resolve, 1800);
@@ -3974,7 +4035,8 @@
             }
             renderStudioScene();
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-            progressText.textContent = `Recording drawings ${index}/${total}: ${marker.tagName} (${getMarkerClipDuration(marker).toFixed(1)} sec)`;
+            progressText.textContent = `Recording drawings ${index}/${total}: ${marker.tagName} (${(range.endMaster - range.startMaster).toFixed(1)} sec, including freeze frames)`;
+            return range;
         }
 
         function createDrawingMediaRecorder() {
@@ -3996,12 +4058,13 @@
             return { recorder, result, stream };
         }
 
-        async function playDrawingSegment(marker, recorder) {
+        async function playDrawingSegment(marker, recorder, range) {
+            const endMaster = range?.endMaster ?? getMarkerDrawingRange(marker).endMaster;
             if (recorder.state === 'paused') recorder.resume();
             startStudioPlayback();
             await new Promise(resolve => {
                 const check = setInterval(() => {
-                    if (!studioState.isPlaying || studioState.masterTime >= Number(marker.endTimeInSeconds) - 0.02) {
+                    if (!studioState.isPlaying || studioState.masterTime >= endMaster - 0.02) {
                         clearInterval(check);
                         pauseStudioPlayback();
                         resolve();
@@ -4012,11 +4075,11 @@
         }
 
         async function recordMarkerWithDrawings(marker, progressText, index, total) {
-            await prepareMarkerForDrawingExport(marker, progressText, index, total);
+            const range = await prepareMarkerForDrawingExport(marker, progressText, index, total);
             const { recorder, result, stream } = createDrawingMediaRecorder();
             try {
                 recorder.start(250);
-                await playDrawingSegment(marker, recorder);
+                await playDrawingSegment(marker, recorder, range);
                 if (recorder.state !== 'inactive') recorder.stop();
                 const blob = await result;
                 return { blob, ext: (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm' };
@@ -4030,9 +4093,9 @@
             try {
                 for (let idx = 0; idx < markersList.length; idx++) {
                     const marker = markersList[idx];
-                    await prepareMarkerForDrawingExport(marker, progressText, idx + 1, markersList.length);
+                    const range = await prepareMarkerForDrawingExport(marker, progressText, idx + 1, markersList.length);
                     if (recorder.state === 'inactive') recorder.start(250);
-                    await playDrawingSegment(marker, recorder);
+                    await playDrawingSegment(marker, recorder, range);
                 }
                 if (recorder.state !== 'inactive') recorder.stop();
                 const blob = await result;
@@ -5022,6 +5085,43 @@
             return videoTime + accumulatedFreeze;
         }
 
+        function getMarkerDrawingRange(marker) {
+            const startVideo = Math.max(0, Number(marker?.startTimeInSeconds) || 0);
+            const endValue = Number(marker?.endTimeInSeconds);
+            const endVideo = Math.max(startVideo, Number.isFinite(endValue) ? endValue : startVideo + (Number(marker?.duration) || 0));
+            const startMaster = mapVideoToMaster(startVideo);
+            // A freeze placed exactly on the marker's out point is still part of that marked clip.
+            const freezeAtEnd = getSortedFreezes()
+                .filter(frame => Math.abs(frame.videoTime - endVideo) <= 0.001)
+                .reduce((sum, frame) => sum + Math.max(0, Number(frame.duration) || 0), 0);
+            return {
+                startVideo,
+                endVideo,
+                startMaster,
+                endMaster: Math.max(startMaster, mapVideoToMaster(endVideo) + freezeAtEnd)
+            };
+        }
+
+        function restoreFreezeFrameCanvas(frame) {
+            if (frame?.cachedCanvas) return Promise.resolve(frame);
+            if (!frame?.imageDataUrl) return Promise.reject(new Error('Запазеният freeze кадър няма изображение. Запази го отново в таговете.'));
+            return new Promise((resolve, reject) => {
+                const image = new Image();
+                image.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = image.naturalWidth || stageCanvas.width;
+                    canvas.height = image.naturalHeight || stageCanvas.height;
+                    const canvasContext = canvas.getContext('2d');
+                    if (!canvasContext) return reject(new Error('Неуспешно зареждане на freeze изображението.'));
+                    canvasContext.drawImage(image, 0, 0, canvas.width, canvas.height);
+                    frame.cachedCanvas = canvas;
+                    resolve(frame);
+                };
+                image.onerror = () => reject(new Error('Неуспешно зареждане на запазено freeze изображение.'));
+                image.src = frame.imageDataUrl;
+            });
+        }
+
         function getSimPlayerCoords(p, vTime) {
             return {
                 x: p.x0 + p.dx + Math.sin(vTime * 0.6) * p.vx + vTime * (p.vx * 0.25),
@@ -5830,6 +5930,9 @@
 
         function addFreezeFrameAtCurrentTime() {
             pauseStudioPlayback();
+            videoPlayer.pause();
+            reviewVideoPlayer.pause();
+            studioState.selectedLayerId = null;
             const mapping = mapMasterToVideo(studioState.masterTime);
             const snapCanvas = document.createElement('canvas');
             snapCanvas.width = stageCanvas.width;
@@ -5851,6 +5954,7 @@
 
             studioState.freezeFrames.push(freezeObj);
             studioState.selectedFreezeId = freezeObj.id;
+            renderLayersList();
 
             const freezesBefore = getSortedFreezes()
                 .filter(f => f.videoTime < freezeObj.videoTime)
@@ -6149,6 +6253,7 @@
 
         function selectLayer(id) {
             studioState.selectedLayerId = id;
+            studioState.selectedFreezeId = null;
             const layer = studioState.layers.find(l => l.id === id);
             const opacity = document.getElementById('layerOpacityInput');
             if (opacity) opacity.value = layer ? (layer.opacity ?? 1) : 1;
@@ -6210,6 +6315,35 @@
             if (i >= 0 && i < studioState.layers.length - 1) { const [l] = studioState.layers.splice(i, 1); studioState.layers.push(l); rebuildTimelineDOM(); }
         };
 
+        function renderLayersList() {
+            const layersList = document.getElementById('layersList');
+            layersList.replaceChildren();
+            studioState.layers.forEach(layer => {
+                const item = document.createElement('div');
+                item.className = `layer-item ${layer.id === studioState.selectedLayerId ? 'selected' : ''}`;
+                item.title = `${layer.name} — натисни за избор`;
+                const name = document.createElement('span');
+                name.textContent = layer.name;
+                name.style.cssText = 'flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+                const keyframeCount = document.createElement('span');
+                keyframeCount.textContent = `${layer.keyframes?.length || 0} ◆`;
+                keyframeCount.style.cssText = 'font-size:10px; color:#9ca3af; margin:0 6px; white-space:nowrap;';
+                const deleteButton = document.createElement('button');
+                deleteButton.type = 'button';
+                deleteButton.className = 'layer-delete-btn';
+                deleteButton.textContent = '×';
+                deleteButton.title = `Изтрий само слоя „${layer.name}“`;
+                deleteButton.setAttribute('aria-label', `Изтрий слоя ${layer.name}`);
+                deleteButton.onclick = event => {
+                    event.stopPropagation();
+                    deleteStudioLayerById(layer.id);
+                };
+                item.onclick = () => selectLayer(layer.id);
+                item.append(name, keyframeCount, deleteButton);
+                layersList.appendChild(item);
+            });
+        }
+
         function rebuildTimelineDOM() {
             const totalDur = getTotalMasterDuration();
             const totalWidth = Math.max(800, (totalDur + 2) * studioState.pxPerSec);
@@ -6264,15 +6398,7 @@
                 ruler.appendChild(flag);
             });
 
-            const layersList = document.getElementById('layersList');
-            layersList.innerHTML = '';
-            studioState.layers.forEach(layer => {
-                const item = document.createElement('div');
-                item.className = `layer-item ${layer.id === studioState.selectedLayerId ? 'selected' : ''}`;
-                item.innerHTML = `<span>${layer.name}</span><span style="font-size:10px; color:#9ca3af;">${layer.keyframes.length} ◆</span>`;
-                item.onclick = () => selectLayer(layer.id);
-                layersList.appendChild(item);
-            });
+            renderLayersList();
 
             const headersContainer = document.getElementById('trackHeadersContainer');
             const rowsContainer = document.getElementById('trackRowsContainer');
@@ -6300,10 +6426,29 @@
                 fBlock.className = `freeze-clip ${frz.id === studioState.selectedFreezeId ? 'selected' : ''}`;
                 fBlock.style.left = `${startM * studioState.pxPerSec}px`;
                 fBlock.style.width = `${frz.duration * studioState.pxPerSec}px`;
-                fBlock.innerHTML = `<span>❄️ Freeze (${frz.duration.toFixed(1)}s)</span><div class="clip-resize-handle"></div>`;
+                fBlock.innerHTML = `<span>❄️ Freeze (${frz.duration.toFixed(1)}s)</span>`;
+                const freezeDeleteButton = document.createElement('button');
+                freezeDeleteButton.type = 'button';
+                freezeDeleteButton.className = 'freeze-delete-btn';
+                freezeDeleteButton.textContent = '×';
+                freezeDeleteButton.title = 'Изтрий само този freeze кадър';
+                freezeDeleteButton.setAttribute('aria-label', 'Изтрий този freeze кадър');
+                freezeDeleteButton.addEventListener('mousedown', e => e.stopPropagation());
+                freezeDeleteButton.addEventListener('click', e => {
+                    e.stopPropagation();
+                    studioState.freezeFrames = studioState.freezeFrames.filter(frame => frame.id !== frz.id);
+                    if (studioState.selectedFreezeId === frz.id) studioState.selectedFreezeId = null;
+                    rebuildTimelineDOM();
+                    renderStudioScene();
+                });
+                const resizeHandle = document.createElement('div');
+                resizeHandle.className = 'clip-resize-handle';
+                fBlock.append(freezeDeleteButton, resizeHandle);
                 fBlock.addEventListener('mousedown', e => {
                     e.stopPropagation();
                     studioState.selectedFreezeId = frz.id;
+                    studioState.selectedLayerId = null;
+                    renderLayersList();
                     const isResize = e.target.classList.contains('clip-resize-handle');
                     const startX = e.clientX, origDur = frz.duration;
                     const onMove = ev => {
@@ -6588,23 +6733,32 @@
             e.target.textContent = `⚡ Auto-Keyframe: ${studioState.autoKeyframe ? 'ON' : 'OFF'}`;
         };
 
+        function deleteStudioLayerById(deleteId) {
+            if (!studioState.layers.some(layer => layer.id === deleteId)) return;
+            const started = performance.now();
+            if (studioState.selectedLayerId === deleteId) studioState.selectedLayerId = null;
+            studioState.selectedFreezeId = null;
+            rebuildTimelineDOM();
+            updateStudioPropertyReadouts();
+            layerExitAnimations.set(deleteId, started);
+            setTimeout(() => {
+                if (layerExitAnimations.get(deleteId) !== started) return;
+                layerExitAnimations.delete(deleteId);
+                layerEntranceAnimations.delete(deleteId);
+                studioState.layers = studioState.layers.filter(layer => layer.id !== deleteId);
+                rebuildTimelineDOM();
+                renderStudioScene();
+            }, 430);
+        }
+
         function deleteSelectedStudioItems() {
             if (studioState.selectedLayerId) {
-                const deleteId=studioState.selectedLayerId, started=performance.now();
-                studioState.selectedLayerId = null;
-                rebuildTimelineDOM();
-                updateStudioPropertyReadouts();
-                layerExitAnimations.set(deleteId,started);
-                setTimeout(()=>{
-                    if(layerExitAnimations.get(deleteId)!==started)return;
-                    layerExitAnimations.delete(deleteId);layerEntranceAnimations.delete(deleteId);
-                    studioState.layers=studioState.layers.filter(l=>l.id!==deleteId);
-                    rebuildTimelineDOM();renderLayersList();renderStudioScene();
-                },430);
+                deleteStudioLayerById(studioState.selectedLayerId);
             } else if (studioState.selectedFreezeId) {
-                studioState.freezeFrames = studioState.freezeFrames.filter(f => f.id !== studioState.selectedFreezeId);
+                studioState.freezeFrames = studioState.freezeFrames.filter(frame => frame.id !== studioState.selectedFreezeId);
                 studioState.selectedFreezeId = null;
                 rebuildTimelineDOM();
+                renderStudioScene();
             }
         }
         document.getElementById('deleteLayerBtn').onclick = deleteSelectedStudioItems;
