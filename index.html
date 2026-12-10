@@ -5036,6 +5036,7 @@
         const layerExitAnimations = new Map();
         const imageLayerCache = new Map();
         const imageLayerLoading = new Map();
+        const studioBlendModes = new Set(['source-over','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference','exclusion']);
 
         const simPlayers = [
             { id: 'b2', num: 2, team: 'blue', x0: 320, y0: 140, dx: 0, dy: 0, vx: 14, vy: 4 },
@@ -5669,8 +5670,7 @@
             const opacity = Math.max(0, Math.min(1, Number(layer.opacity ?? 1)));
             if (opacity <= 0) return;
             ctx.save();
-            const blendModes = ['source-over','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference','exclusion'];
-            ctx.globalCompositeOperation = blendModes.includes(layer.blendMode) ? layer.blendMode : 'source-over';
+            ctx.globalCompositeOperation = studioBlendModes.has(layer.blendMode) ? layer.blendMode : 'source-over';
             const timelineFade=studioState.isPlaying?getLayerTimelineFade(layer):1;
             let temporal=timelineFade;const exitAt=layerExitAnimations.get(layer.id);let deleteFade=1;if(exitAt){deleteFade=Math.max(0,1-(performance.now()-exitAt)/420);temporal*=deleteFade;}
             ctx.globalAlpha *= opacity * appearance.alpha * temporal;
