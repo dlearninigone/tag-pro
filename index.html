@@ -1273,7 +1273,6 @@
             padding: 12px;
             gap: 9px;
             flex-shrink: 0;
-            display: none !important;
         }
         .tc-advanced { border:1px solid #343c49; border-radius:9px; padding:9px 11px; background:#1d222b; }
         .tc-advanced summary { cursor:pointer; color:#d6e0eb; font-size:12px; font-weight:750; }
@@ -1306,6 +1305,7 @@
         .studio-options-content { padding:9px; display:flex; flex-direction:column; gap:9px; }
         .studio-right .prop-group { background:transparent; border:0; border-radius:0; padding:0; gap:9px; }
         .studio-right .prop-row { min-height:27px; font-size:11px; color:#d4d9e2; }
+        .studio-editor-hint { color:#91a5ae; font-size:10px; line-height:1.35; padding:0 2px; }
         .studio-right .prop-row label { color:#cbd5e1; }
         .studio-right input[type="range"] { width:130px; accent-color:#63c7f7; }
         .studio-right input[type="color"] { width:34px; height:27px; padding:2px; border:1px solid #465066; border-radius:7px; background:#11151d; cursor:pointer; }
@@ -1795,6 +1795,7 @@
         .studio-image-import-row { display:flex; gap:5px; }
         .studio-image-import-row input { min-width:0; flex:1; background:#12161f; color:#f1f5f9; border:1px solid #3a4353; border-radius:6px; padding:6px 7px; font-size:10px; }
         .studio-image-import-hint { color:#91a5ae; font-size:9px; line-height:1.35; }
+        .image-perspective-help { color:#b9c9d0; font-size:11px; line-height:1.45; }
         .studio-left .draw-tools-heading { margin-top:1px; }
         .studio-left .tool-customize-hint { display:none; }
         .studio-left .shapes-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
@@ -1977,7 +1978,7 @@
             <h2>🔍 Review Mode, MP4 Trimming & 3D Drawing</h2>
             <div id="reviewDrawActionButtons" style="display: flex; gap: 10px;">
                 <button class="btn btn-primary" id="reviewOpenDrawBtn" onclick="openStudioAtCurrentVideoTime(reviewVideoPlayer, true)" style="background: linear-gradient(135deg,#79d8ff,#239bd1); color:#000; font-weight:800;">🎨 Draw on this clip</button>
-                <button class="btn btn-secondary" id="reviewPropertiesToggle" onclick="toggleReviewDrawingProperties()" style="display:none;">⚙ Properties</button>
+                <button class="btn btn-secondary" id="reviewPropertiesToggle" onclick="toggleReviewDrawingProperties()" style="display:none;">✎ Edit element</button>
                 <button class="btn btn-secondary" id="reviewDrawBackBtn" onclick="exitReviewDrawingMode()" style="display:none;">↩ Back to Review</button>
                 <button class="btn btn-secondary" onclick="toggleReviewMode()">↩ Back to Tagging</button>
             </div>
@@ -2448,9 +2449,10 @@
 
             <aside class="studio-right">
                 <div class="studio-properties-title">
-                    <strong>Drawing properties</strong>
+                    <strong>Element editor</strong>
                     <span class="studio-active-item" id="studioActiveItem">Select an element</span>
                 </div>
+                <div class="studio-editor-hint" id="studioEditorHint">Click a drawing on the video or its row in Layers to edit it.</div>
 
                 <details class="studio-options" open>
                     <summary>🎨 Appearance</summary>
@@ -2475,7 +2477,7 @@
                     <summary>◐ Transparency & stacking</summary>
                     <div class="studio-options-content">
                         <div class="prop-row studio-range-row"><label>Element opacity</label><output id="layerOpacityReadout">100%</output><input type="range" id="layerOpacityInput" min="0" max="1" step="0.05" value="1" title="Selected element opacity"></div>
-                        <div class="prop-row"><label>Blend mode</label><select id="layerBlendMode" title="Blend the selected layer with the video and layers below" disabled><option value="source-over">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="color-dodge">Color Dodge</option><option value="color-burn">Color Burn</option><option value="hard-light">Hard Light</option><option value="soft-light">Soft Light</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option></select></div>
+                        <div class="prop-row"><label>Blending mode</label><select id="layerBlendMode" title="Blend the selected layer with the video and layers below" disabled><option value="source-over">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="color-dodge">Color Dodge</option><option value="color-burn">Color Burn</option><option value="hard-light">Hard Light</option><option value="soft-light">Soft Light</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option></select></div>
                         <div class="prop-row studio-layer-actions">
                             <button class="btn" id="layerToFrontBtn" title="Move above other elements">Bring forward ↑</button>
                             <button class="btn" id="layerToBackBtn" title="Move below other elements">Send backward ↓</button>
@@ -2486,6 +2488,14 @@
                         <div class="prop-row studio-range-row" id="fieldKeyToleranceRow" style="display:none;">
                             <label>Green mask strength</label><output id="fieldKeyToleranceReadout">90</output><input type="range" id="fieldKeyToleranceInput" min="25" max="160" step="5" value="90" title="Increase if green remains around the player">
                         </div>
+                    </div>
+                </details>
+
+                <details class="studio-options image-perspective-options" id="imagePerspectiveOptions" open style="display:none;">
+                    <summary>📐 Image perspective</summary>
+                    <div class="studio-options-content">
+                        <div class="image-perspective-help">Влачи жълтите ъгли върху линиите на терена, за да напаснеш перспективата. Синята дръжка преоразмерява картинката със запазени пропорции.</div>
+                        <button class="btn" type="button" id="resetImagePerspectiveBtn">Reset corners</button>
                     </div>
                 </details>
 
@@ -3192,8 +3202,12 @@
             }
             toolbar.classList.add('review-draw-toolbar');
             reviewOverlay.classList.add('review-drawing-active');
+            videoPane.classList.add('review-properties-open');
             document.getElementById('reviewOpenDrawBtn').style.display = 'none';
-            document.getElementById('reviewPropertiesToggle').style.display = 'inline-flex';
+            const propertiesButton = document.getElementById('reviewPropertiesToggle');
+            propertiesButton.style.display = 'inline-flex';
+            propertiesButton.setAttribute('aria-pressed', 'true');
+            propertiesButton.textContent = '✕ Hide editor';
             document.getElementById('reviewDrawBackBtn').style.display = 'inline-flex';
             isReviewDrawingActive = true;
             currentMainMode = 'studio';
@@ -3223,7 +3237,7 @@
             document.getElementById('reviewStudioToolbar').classList.remove('review-draw-toolbar');
             document.getElementById('reviewOpenDrawBtn').style.display = 'inline-flex';
             document.getElementById('reviewPropertiesToggle').style.display = 'none';
-            document.getElementById('reviewPropertiesToggle').textContent = '⚙ Properties';
+            document.getElementById('reviewPropertiesToggle').textContent = '✎ Edit element';
             document.getElementById('reviewDrawBackBtn').style.display = 'none';
             isReviewDrawingActive = false;
             currentMainMode = 'tagger';
@@ -3236,7 +3250,7 @@
             const isOpen = pane.classList.toggle('review-properties-open');
             const button = document.getElementById('reviewPropertiesToggle');
             button.setAttribute('aria-pressed', String(isOpen));
-            button.textContent = isOpen ? '✕ Hide properties' : '⚙ Properties';
+            button.textContent = isOpen ? '✕ Hide editor' : '✎ Edit element';
         }
 
         function toggleReviewMode() {
@@ -5036,7 +5050,17 @@
         const layerExitAnimations = new Map();
         const imageLayerCache = new Map();
         const imageLayerLoading = new Map();
+        const imagePerspectiveCache = new Map();
         const studioBlendModes = new Set(['source-over','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference','exclusion']);
+        const defaultImageQuad = [{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+
+        function normalizeImageQuad(quad) {
+            if (!Array.isArray(quad) || quad.length !== 4) return defaultImageQuad.map(point => ({ ...point }));
+            return quad.map((point, index) => ({
+                x: Number.isFinite(Number(point?.x)) ? Number(point.x) : defaultImageQuad[index].x,
+                y: Number.isFinite(Number(point?.y)) ? Number(point.y) : defaultImageQuad[index].y
+            }));
+        }
 
         const simPlayers = [
             { id: 'b2', num: 2, team: 'blue', x0: 320, y0: 140, dx: 0, dy: 0, vx: 14, vy: 4 },
@@ -5215,7 +5239,8 @@
                 lookX: layer.lookX ?? (layer.x + 180),
                 lookY: layer.lookY ?? (layer.y - 40),
                 fovAngle: layer.fovAngle ?? 55,
-                points: layer.points ? layer.points.map(pt => ({ ...pt })) : []
+                points: layer.points ? layer.points.map(pt => ({ ...pt })) : [],
+                imageQuad: layer.type === 'image' ? normalizeImageQuad(layer.imageQuad) : undefined
             };
             if (!layer.keyframes || layer.keyframes.length === 0) return base;
             const kfs = [...layer.keyframes].sort((a, b) => a.time - b.time);
@@ -5231,6 +5256,9 @@
                     const interpPoints = (k1.points && k2.points && k1.points.length === k2.points.length)
                         ? k1.points.map((pt, idx) => ({ x: lerp(pt.x, k2.points[idx].x, t), y: lerp(pt.y, k2.points[idx].y, t) }))
                         : base.points;
+                    const q1 = normalizeImageQuad(k1.imageQuad || base.imageQuad);
+                    const q2 = normalizeImageQuad(k2.imageQuad || base.imageQuad);
+                    const imageQuad = layer.type === 'image' ? q1.map((point, idx) => ({ x: lerp(point.x, q2[idx].x, t), y: lerp(point.y, q2[idx].y, t) })) : undefined;
                     return {
                         x: lerp(k1.x, k2.x, t), y: lerp(k1.y, k2.y, t),
                         w: lerp(k1.w, k2.w, t), h: lerp(k1.h, k2.h, t),
@@ -5239,7 +5267,8 @@
                         lookX: lerp(k1.lookX ?? base.lookX, k2.lookX ?? base.lookX, t),
                         lookY: lerp(k1.lookY ?? base.lookY, k2.lookY ?? base.lookY, t),
                         fovAngle: lerp(k1.fovAngle ?? 55, k2.fovAngle ?? 55, t),
-                        points: interpPoints
+                        points: interpPoints,
+                        imageQuad
                     };
                 }
             }
@@ -5255,7 +5284,8 @@
                 rotation: layer.rotation || 0,
                 curveOffset: layer.curveOffset || 0,
                 lookX: layer.lookX, lookY: layer.lookY, fovAngle: layer.fovAngle,
-                points: layer.points ? layer.points.map(pt => ({ ...pt })) : []
+                points: layer.points ? layer.points.map(pt => ({ ...pt })) : [],
+                imageQuad: layer.type === 'image' ? normalizeImageQuad(layer.imageQuad) : undefined
             };
             if (existing) Object.assign(existing, snapshot);
             else {
@@ -5516,6 +5546,95 @@
             return null;
         }
 
+        function getImageQuadPoints(props, quad = props.imageQuad) {
+            return normalizeImageQuad(quad).map(point => ({ x: props.x + point.x * props.w, y: props.y + point.y * props.h }));
+        }
+
+        function imageQuadIsFlat(quad) {
+            return normalizeImageQuad(quad).every((point, index) =>
+                Math.abs(point.x - defaultImageQuad[index].x) < 0.0001 && Math.abs(point.y - defaultImageQuad[index].y) < 0.0001
+            );
+        }
+
+        function bilinearQuadPoint(quad, u, v) {
+            const [tl, tr, br, bl] = quad;
+            const top = { x: lerp(tl.x, tr.x, u), y: lerp(tl.y, tr.y, u) };
+            const bottom = { x: lerp(bl.x, br.x, u), y: lerp(bl.y, br.y, u) };
+            return { x: lerp(top.x, bottom.x, v), y: lerp(top.y, bottom.y, v) };
+        }
+
+        function drawWarpTriangle(targetCtx, image, sourcePoints, targetPoints) {
+            const center = targetPoints.reduce((sum, point) => ({ x: sum.x + point.x / 3, y: sum.y + point.y / 3 }), { x: 0, y: 0 });
+            const expanded = targetPoints.map(point => {
+                const dx = point.x - center.x, dy = point.y - center.y, length = Math.hypot(dx, dy) || 1;
+                return { x: point.x + dx / length * 0.35, y: point.y + dy / length * 0.35 };
+            });
+            const [s0, s1, s2] = sourcePoints, [d0, d1, d2] = expanded;
+            const sx1 = s1.x - s0.x, sy1 = s1.y - s0.y, sx2 = s2.x - s0.x, sy2 = s2.y - s0.y;
+            const determinant = sx1 * sy2 - sx2 * sy1;
+            if (Math.abs(determinant) < 0.0001) return;
+            const dx1 = d1.x - d0.x, dy1 = d1.y - d0.y, dx2 = d2.x - d0.x, dy2 = d2.y - d0.y;
+            const a = (dx1 * sy2 - dx2 * sy1) / determinant;
+            const c = (dx2 * sx1 - dx1 * sx2) / determinant;
+            const b = (dy1 * sy2 - dy2 * sy1) / determinant;
+            const d = (dy2 * sx1 - dy1 * sx2) / determinant;
+            const e = d0.x - a * s0.x - c * s0.y;
+            const f = d0.y - b * s0.x - d * s0.y;
+            targetCtx.save();
+            targetCtx.beginPath();
+            targetCtx.moveTo(expanded[0].x, expanded[0].y);
+            targetCtx.lineTo(expanded[1].x, expanded[1].y);
+            targetCtx.lineTo(expanded[2].x, expanded[2].y);
+            targetCtx.closePath();
+            targetCtx.clip();
+            targetCtx.transform(a, b, c, d, e, f);
+            targetCtx.drawImage(image, 0, 0);
+            targetCtx.restore();
+        }
+
+        function getWarpedImageCanvas(layer, image, props) {
+            const quad = normalizeImageQuad(props.imageQuad);
+            const width = Math.max(1, Math.abs(props.w)), height = Math.max(1, Math.abs(props.h));
+            const key = JSON.stringify([Math.round(width), Math.round(height), quad]);
+            const isAnimatedGif = String(layer.imageDataUrl || '').startsWith('data:image/gif');
+            const cached = imagePerspectiveCache.get(layer.id);
+            if (cached?.key === key && (!isAnimatedGif || performance.now() - cached.builtAt < 120)) return cached;
+
+            const destinationQuad = quad.map(point => ({ x: point.x * width, y: point.y * height }));
+            const xs = destinationQuad.map(point => point.x), ys = destinationQuad.map(point => point.y);
+            const minX = Math.floor(Math.min(...xs)), maxX = Math.ceil(Math.max(...xs));
+            const minY = Math.floor(Math.min(...ys)), maxY = Math.ceil(Math.max(...ys));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, maxX - minX);
+            canvas.height = Math.max(1, maxY - minY);
+            const targetCtx = canvas.getContext('2d');
+            const sourceWidth = image.naturalWidth, sourceHeight = image.naturalHeight;
+            const subdivisions = 8;
+            for (let row = 0; row < subdivisions; row++) {
+                const v0 = row / subdivisions, v1 = (row + 1) / subdivisions;
+                for (let col = 0; col < subdivisions; col++) {
+                    const u0 = col / subdivisions, u1 = (col + 1) / subdivisions;
+                    const s00 = { x: u0 * sourceWidth, y: v0 * sourceHeight };
+                    const s10 = { x: u1 * sourceWidth, y: v0 * sourceHeight };
+                    const s11 = { x: u1 * sourceWidth, y: v1 * sourceHeight };
+                    const s01 = { x: u0 * sourceWidth, y: v1 * sourceHeight };
+                    const d00p = bilinearQuadPoint(destinationQuad, u0, v0);
+                    const d10p = bilinearQuadPoint(destinationQuad, u1, v0);
+                    const d11p = bilinearQuadPoint(destinationQuad, u1, v1);
+                    const d01p = bilinearQuadPoint(destinationQuad, u0, v1);
+                    const d00 = { x: d00p.x - minX, y: d00p.y - minY };
+                    const d10 = { x: d10p.x - minX, y: d10p.y - minY };
+                    const d11 = { x: d11p.x - minX, y: d11p.y - minY };
+                    const d01 = { x: d01p.x - minX, y: d01p.y - minY };
+                    drawWarpTriangle(targetCtx, image, [s00, s10, s11], [d00, d10, d11]);
+                    drawWarpTriangle(targetCtx, image, [s00, s11, s01], [d00, d11, d01]);
+                }
+            }
+            const result = { key, canvas, offsetX: minX, offsetY: minY, builtAt: performance.now() };
+            imagePerspectiveCache.set(layer.id, result);
+            return result;
+        }
+
         function readBlobAsDataUrl(blob) {
             return new Promise((resolve, reject) => {
                 const reader = new FileReader();
@@ -5564,6 +5683,7 @@
             layer.imageDataUrl = prepared.dataUrl;
             layer.imageWidth = prepared.width;
             layer.imageHeight = prepared.height;
+            layer.imageQuad = normalizeImageQuad();
             layer.blendMode = 'source-over';
             layer.autoFreezeId = autoFreezeId;
             if (autoFreezeId) {
@@ -5779,6 +5899,11 @@
             else targetCtx.setLineDash([]);
 
             const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+            const imageInteraction = studioState.interaction?.layer?.id === layer.id && ['image-corner','resize-br','move'].includes(studioState.interaction.mode);
+            const imageProps = layer.type === 'image' && imageInteraction
+                ? { ...p, x: layer.x, y: layer.y, w: layer.w, h: layer.h, imageQuad: normalizeImageQuad(layer.imageQuad) }
+                : p;
+            const liveImageQuad = layer.type === 'image' ? normalizeImageQuad(imageProps.imageQuad) : null;
 
             switch (layer.type) {
                 case 'player_mover': {
@@ -5985,9 +6110,13 @@
                 case 'image': {
                     const image = getImageLayerImage(layer);
                     if (image) {
-                        const x = Math.min(p.x, p.x + p.w), y = Math.min(p.y, p.y + p.h);
-                        const w = Math.max(1, Math.abs(p.w)), h = Math.max(1, Math.abs(p.h));
-                        targetCtx.drawImage(image, x, y, w, h);
+                        if (imageQuadIsFlat(liveImageQuad)) {
+                            imagePerspectiveCache.delete(layer.id);
+                            targetCtx.drawImage(image, imageProps.x, imageProps.y, Math.max(1, imageProps.w), Math.max(1, imageProps.h));
+                        } else {
+                            const warped = getWarpedImageCanvas(layer, image, imageProps);
+                            targetCtx.drawImage(warped.canvas, imageProps.x + warped.offsetX, imageProps.y + warped.offsetY);
+                        }
                     }
                     break;
                 }
@@ -6011,8 +6140,14 @@
                         drawHandle(targetCtx, mx, my, '#facc15');
                     }
                 } else if (layer.type === 'image') {
-                    targetCtx.strokeRect(p.x, p.y, p.w, p.h);
-                    drawHandle(targetCtx, p.x + p.w, p.y + p.h, '#79d8ff');
+                    const corners = getImageQuadPoints(imageProps, liveImageQuad);
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(corners[0].x, corners[0].y);
+                    corners.slice(1).forEach(point => targetCtx.lineTo(point.x, point.y));
+                    targetCtx.closePath();
+                    targetCtx.stroke();
+                    corners.forEach(point => drawHandle(targetCtx, point.x, point.y, '#facc15'));
+                    drawHandle(targetCtx, imageProps.x + imageProps.w - 18, imageProps.y + imageProps.h - 18, '#79d8ff');
                 } else {
                     targetCtx.strokeRect(p.x, p.y, p.w, p.h);
                     drawHandle(targetCtx, p.x + p.w, p.y + p.h, '#79d8ff');
@@ -6226,6 +6361,16 @@
             return layer;
         }
 
+        function pointInPolygon(pt, points) {
+            let inside = false;
+            for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+                const a = points[i], b = points[j];
+                const crosses = ((a.y > pt.y) !== (b.y > pt.y)) && (pt.x < (b.x - a.x) * (pt.y - a.y) / ((b.y - a.y) || 0.0001) + a.x);
+                if (crosses) inside = !inside;
+            }
+            return inside;
+        }
+
         function hitTestLayers(pt) {
             for (const layer of studioState.layers) {
                 if (layer.visible === false) continue;
@@ -6237,6 +6382,8 @@
                         pt.y >= Math.min(...ys) - 24 && pt.y <= Math.max(...ys) + 24) return layer;
                 } else if (layer.type === 'vision_cone') {
                     if (Math.hypot(pt.x - p.x, pt.y - p.y) < 45 || Math.hypot(pt.x - (p.lookX ?? p.x), pt.y - (p.lookY ?? p.y)) < 45) return layer;
+                } else if (layer.type === 'image' && pointInPolygon(pt, getImageQuadPoints(p))) {
+                    return layer;
                 } else {
                     const minX = Math.min(p.x, p.x + p.w) - 18, maxX = Math.max(p.x, p.x + p.w) + 18;
                     const minY = Math.min(p.y, p.y + p.h) - 18, maxY = Math.max(p.y, p.y + p.h) + 18;
@@ -6274,6 +6421,17 @@
                         const vIdx = sel.points.findIndex(v => Math.hypot(pt.x - v.x, pt.y - v.y) < 18);
                         if (vIdx !== -1) {
                             studioState.interaction = { mode: 'vertex', layer: sel, vIdx };
+                            return;
+                        }
+                    }
+                    if (sel.type === 'image') {
+                        if (Math.hypot(pt.x - (p.x + p.w - 18), pt.y - (p.y + p.h - 18)) < 13) {
+                            studioState.interaction = { mode: 'resize-br', layer: sel, startX: pt.x, startY: pt.y, origW: p.w, origH: p.h };
+                            return;
+                        }
+                        const cornerIndex = getImageQuadPoints(p).findIndex(point => Math.hypot(pt.x - point.x, pt.y - point.y) < 16);
+                        if (cornerIndex !== -1) {
+                            studioState.interaction = { mode: 'image-corner', layer: sel, cornerIndex };
                             return;
                         }
                     }
@@ -6378,8 +6536,10 @@
             } else if (mode === 'resize-br') {
                 const nextW = pt.x - layer.x, nextH = pt.y - layer.y;
                 if (layer.type === 'image' && layer.imageWidth && layer.imageHeight) {
-                    const baseW = Math.max(1, Math.abs(layer.w)), baseH = Math.max(1, Math.abs(layer.h));
-                    const scaleX = Math.abs(nextW) / baseW, scaleY = Math.abs(nextH) / baseH;
+                    const baseW = Math.max(1, Math.abs(studioState.interaction.origW ?? layer.w));
+                    const baseH = Math.max(1, Math.abs(studioState.interaction.origH ?? layer.h));
+                    const scaleX = 1 + (pt.x - (studioState.interaction.startX ?? layer.x + layer.w)) / baseW;
+                    const scaleY = 1 + (pt.y - (studioState.interaction.startY ?? layer.y + layer.h)) / baseH;
                     const scale = Math.abs(scaleX - 1) >= Math.abs(scaleY - 1) ? scaleX : scaleY;
                     layer.w = Math.max(24, Math.round(baseW * scale));
                     layer.h = Math.max(24, Math.round(baseH * scale));
@@ -6387,6 +6547,14 @@
                     layer.w = nextW;
                     layer.h = nextH;
                 }
+            } else if (mode === 'image-corner') {
+                const quad = normalizeImageQuad(layer.imageQuad);
+                quad[studioState.interaction.cornerIndex] = {
+                    x: Math.max(-0.5, Math.min(1.5, (pt.x - layer.x) / (layer.w || 1))),
+                    y: Math.max(-0.5, Math.min(1.5, (pt.y - layer.y) / (layer.h || 1)))
+                };
+                layer.imageQuad = quad;
+                imagePerspectiveCache.delete(layer.id);
             } else if (mode === 'arrow-curve') {
                 const mx = layer.x + layer.w / 2, my = layer.y + layer.h / 2;
                 const len = Math.hypot(layer.w, layer.h) || 1;
@@ -6475,6 +6643,11 @@
             studioState.selectedLayerId = id;
             studioState.selectedFreezeId = null;
             const layer = studioState.layers.find(l => l.id === id);
+            const editorHint = document.getElementById('studioEditorHint');
+            if (editorHint) editorHint.textContent = layer?.type === 'image'
+                ? 'Selected image: adjust opacity/blending below or drag the handles on the video.'
+                : layer ? 'Selected element: edit its style, opacity, blending, or layer order below.'
+                    : 'Click a drawing on the video or its row in Layers to edit it.';
             const opacity = document.getElementById('layerOpacityInput');
             if (opacity) opacity.value = layer ? (layer.opacity ?? 1) : 1;
             const blendMode = document.getElementById('layerBlendMode');
@@ -6505,8 +6678,18 @@
             const isPlayer = layer?.type === 'player_mover';
             maskRow.style.display = isPlayer ? 'flex' : 'none';
             toleranceRow.style.display = isPlayer && layer.maskForeground !== false ? 'flex' : 'none';
+            const perspectiveOptions = document.getElementById('imagePerspectiveOptions');
+            perspectiveOptions.style.display = layer?.type === 'image' ? 'block' : 'none';
+            if (layer?.type === 'image') perspectiveOptions.open = true;
             document.getElementById('foregroundMaskInput').checked = isPlayer && layer.maskForeground !== false;
             document.getElementById('fieldKeyToleranceInput').value = layer?.fieldKeyTolerance ?? 90;
+            if (isReviewDrawingActive && layer) {
+                const pane = document.getElementById('reviewVideoPane');
+                const button = document.getElementById('reviewPropertiesToggle');
+                pane.classList.add('review-properties-open');
+                button.setAttribute('aria-pressed', 'true');
+                button.textContent = '✕ Hide editor';
+            }
             updateStudioPropertyReadouts();
             rebuildTimelineDOM();
         }
@@ -6521,6 +6704,14 @@
             const layer = studioState.layers.find(l => l.id === studioState.selectedLayerId);
             if (!layer) return;
             layer.blendMode = e.target.value;
+            renderStudioScene();
+        };
+        document.getElementById('resetImagePerspectiveBtn').onclick = () => {
+            const layer = studioState.layers.find(item => item.id === studioState.selectedLayerId);
+            if (!layer || layer.type !== 'image') return;
+            layer.imageQuad = normalizeImageQuad();
+            imagePerspectiveCache.delete(layer.id);
+            if (studioState.autoKeyframe) addOrUpdateKeyframe(layer, studioState.masterTime);
             renderStudioScene();
         };
         document.getElementById('foregroundMaskInput').onchange = e => {
@@ -6976,6 +7167,7 @@
                 if (layerExitAnimations.get(deleteId) !== started) return;
                 layerExitAnimations.delete(deleteId);
                 layerEntranceAnimations.delete(deleteId);
+                imagePerspectiveCache.delete(deleteId);
                 const removedLayer = studioState.layers.find(layer => layer.id === deleteId);
                 studioState.layers = studioState.layers.filter(layer => layer.id !== deleteId);
                 if (removedLayer?.autoFreezeId && !studioState.layers.some(layer => layer.autoFreezeId === removedLayer.autoFreezeId)) {
