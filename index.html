@@ -3342,6 +3342,7 @@
                 stageCanvas.height = videoPlayer.videoHeight || 720;
                 cleanFrameCanvas.width = stageCanvas.width;
                 cleanFrameCanvas.height = stageCanvas.height;
+                syncLayerRenderCanvasSize();
                 renderTimelinePins();
                 rebuildTimelineDOM();
                 updatePlayheadGPU();
@@ -5018,6 +5019,12 @@
         layerRenderCanvas.height = stageCanvas.height;
         const layerRenderCtx = layerRenderCanvas.getContext('2d');
 
+        function syncLayerRenderCanvasSize() {
+            if (layerRenderCanvas.width === stageCanvas.width && layerRenderCanvas.height === stageCanvas.height) return;
+            layerRenderCanvas.width = stageCanvas.width;
+            layerRenderCanvas.height = stageCanvas.height;
+        }
+
         const studioState = {
             hasRealVideo: false,
             baseVideoDuration: 15,
@@ -5820,6 +5827,9 @@
             ctx.scale(appearance.scale*exitScale, appearance.scale*exitScale);
             ctx.translate(-appearance.x, -appearance.y);
             if (opacity < 0.999) {
+                // This offscreen layer must match the video frame; otherwise the
+                // semi-transparent composite is clipped to the old canvas size.
+                syncLayerRenderCanvasSize();
                 layerRenderCtx.clearRect(0, 0, layerRenderCanvas.width, layerRenderCanvas.height);
                 drawShapeLayer(layerRenderCtx, layer, props, selected);
                 ctx.drawImage(layerRenderCanvas, 0, 0);
