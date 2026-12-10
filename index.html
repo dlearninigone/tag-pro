@@ -767,9 +767,15 @@
         .review-drawing-active .studio-right,
         .review-drawing-active .studio-right[style] {
             display:none !important; position:absolute; z-index:70; top:8px; right:8px; bottom:48px;
-            width:min(340px,78%); max-height:none; overflow:auto; border:1px solid #3b4658;
+            width:min(340px,78%); height:auto; min-height:0; max-height:none;
+            overflow-x:hidden; overflow-y:auto; overscroll-behavior-y:contain; touch-action:pan-y;
+            -webkit-overflow-scrolling:touch; scrollbar-width:auto; scrollbar-color:#718198 #17202a;
+            border:1px solid #3b4658;
             border-radius:10px; box-shadow:0 12px 34px #000b;
         }
+        .review-drawing-active .studio-right::-webkit-scrollbar { width:12px; }
+        .review-drawing-active .studio-right::-webkit-scrollbar-track { background:#17202a; }
+        .review-drawing-active .studio-right::-webkit-scrollbar-thumb { background:#718198; border:3px solid #17202a; border-radius:99px; }
         #reviewVideoPane.review-properties-open .studio-right { display:flex !important; }
         .review-drawing-active .review-studio-timeline-host {
             order:3;
@@ -1269,11 +1275,22 @@
             border-left: 1px solid #2e3340;
             display: flex;
             flex-direction: column;
+            min-height: 0;
+            overflow-x: hidden;
             overflow-y: auto;
+            overscroll-behavior-y: contain;
+            touch-action: pan-y;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: auto;
+            scrollbar-color: #718198 #17202a;
             padding: 12px;
             gap: 9px;
             flex-shrink: 0;
         }
+        .studio-right > * { flex-shrink: 0; }
+        .studio-right::-webkit-scrollbar { width: 12px; }
+        .studio-right::-webkit-scrollbar-track { background: #17202a; }
+        .studio-right::-webkit-scrollbar-thumb { background: #718198; border: 3px solid #17202a; border-radius: 99px; }
         .tc-advanced { border:1px solid #343c49; border-radius:9px; padding:9px 11px; background:#1d222b; }
         .tc-advanced summary { cursor:pointer; color:#d6e0eb; font-size:12px; font-weight:750; }
         .tc-advanced .tc-advanced-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px 16px; padding-top:11px; }
@@ -2476,7 +2493,8 @@
                 <details class="studio-options" open>
                     <summary>◐ Transparency & stacking</summary>
                     <div class="studio-options-content">
-                        <div class="prop-row studio-range-row"><label>Element opacity</label><output id="layerOpacityReadout">100%</output><input type="range" id="layerOpacityInput" min="0" max="1" step="0.05" value="1" title="Selected element opacity"></div>
+                        <div class="prop-row studio-range-row"><label>Whole layer opacity</label><output id="layerOpacityReadout">100%</output><input type="range" id="layerOpacityInput" min="0" max="100" step="1" value="100" aria-label="Whole layer opacity, applies to every frame" title="Applies to the whole layer at every time. Auto-Keyframe does not animate opacity."></div>
+                        <div class="studio-editor-hint">Applies to the entire element on every frame. Auto-Keyframe only affects movement and shape.</div>
                         <div class="prop-row"><label>Blending mode</label><select id="layerBlendMode" title="Blend the selected layer with the video and layers below" disabled><option value="source-over">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="color-dodge">Color Dodge</option><option value="color-burn">Color Burn</option><option value="hard-light">Hard Light</option><option value="soft-light">Soft Light</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option></select></div>
                         <div class="prop-row studio-layer-actions">
                             <button class="btn" id="layerToFrontBtn" title="Move above other elements">Bring forward ↑</button>
@@ -5233,6 +5251,8 @@
 
         function getEvaluatedLayerProps(layer, masterTime) {
             const base = {
+                // Opacity is a layer-wide setting; it must never be driven by position keyframes.
+                opacity: Math.max(0, Math.min(1, Number(layer.opacity ?? 1))),
                 x: layer.x, y: layer.y, w: layer.w, h: layer.h,
                 rotation: layer.rotation || 0,
                 curveOffset: layer.curveOffset || 0,
@@ -5244,8 +5264,8 @@
             };
             if (!layer.keyframes || layer.keyframes.length === 0) return base;
             const kfs = [...layer.keyframes].sort((a, b) => a.time - b.time);
-            if (masterTime <= kfs[0].time) return { ...base, ...kfs[0] };
-            if (masterTime >= kfs[kfs.length - 1].time) return { ...base, ...kfs[kfs.length - 1] };
+            if (masterTime <= kfs[0].time) return { ...base, ...kfs[0], opacity: base.opacity };
+            if (masterTime >= kfs[kfs.length - 1].time) return { ...base, ...kfs[kfs.length - 1], opacity: base.opacity };
 
             for (let i = 0; i < kfs.length - 1; i++) {
                 const k1 = kfs[i], k2 = kfs[i + 1];
@@ -5260,6 +5280,7 @@
                     const q2 = normalizeImageQuad(k2.imageQuad || base.imageQuad);
                     const imageQuad = layer.type === 'image' ? q1.map((point, idx) => ({ x: lerp(point.x, q2[idx].x, t), y: lerp(point.y, q2[idx].y, t) })) : undefined;
                     return {
+                        opacity: base.opacity,
                         x: lerp(k1.x, k2.x, t), y: lerp(k1.y, k2.y, t),
                         w: lerp(k1.w, k2.w, t), h: lerp(k1.h, k2.h, t),
                         rotation: lerp(k1.rotation || 0, k2.rotation || 0, t),
@@ -5787,7 +5808,7 @@
         function renderLayerToStage(layer, props) {
             const selected = layer.id === studioState.selectedLayerId;
             const appearance = getLayerEntranceAppearance(layer, props);
-            const opacity = Math.max(0, Math.min(1, Number(layer.opacity ?? 1)));
+            const opacity = Math.max(0, Math.min(1, Number(props.opacity ?? layer.opacity ?? 1)));
             if (opacity <= 0) return;
             ctx.save();
             ctx.globalCompositeOperation = studioBlendModes.has(layer.blendMode) ? layer.blendMode : 'source-over';
@@ -6620,7 +6641,7 @@
             const controls = [
                 ['fillAlphaInput', 'fillAlphaReadout', value => `${Math.round(Number(value) * 100)}%`],
                 ['strokeWidthInput', 'strokeWidthReadout', value => `${value} px`],
-                ['layerOpacityInput', 'layerOpacityReadout', value => `${Math.round(Number(value) * 100)}%`],
+                ['layerOpacityInput', 'layerOpacityReadout', value => `${Math.round(Number(value))}%`],
                 ['fieldKeyToleranceInput', 'fieldKeyToleranceReadout', value => value]
             ];
             controls.forEach(([inputId, outputId, format]) => {
@@ -6649,7 +6670,7 @@
                 : layer ? 'Selected element: edit its style, opacity, blending, or layer order below.'
                     : 'Click a drawing on the video or its row in Layers to edit it.';
             const opacity = document.getElementById('layerOpacityInput');
-            if (opacity) opacity.value = layer ? (layer.opacity ?? 1) : 1;
+            if (opacity) opacity.value = Math.round((layer ? (layer.opacity ?? 1) : 1) * 100);
             const blendMode = document.getElementById('layerBlendMode');
             if (blendMode) {
                 blendMode.value = layer?.blendMode || 'source-over';
@@ -6697,7 +6718,7 @@
             updateStudioPropertyReadouts();
             const layer = studioState.layers.find(l => l.id === studioState.selectedLayerId);
             if (!layer) return;
-            layer.opacity = Number(e.target.value);
+            layer.opacity = Math.max(0, Math.min(1, Number(e.target.value) / 100));
             renderStudioScene();
         };
         document.getElementById('layerBlendMode').onchange = e => {
@@ -7062,7 +7083,7 @@
             const s={strokeColor:toolCustomizer.stroke,fillColor:toolCustomizer.fill,strokeWidth:toolCustomizer.width,fillAlpha:toolCustomizer.alpha,opacity:toolCustomizer.opacity,dashStyle:toolCustomizer.dash,ring3d:toolCustomizer.ring3d,showDistances:toolCustomizer.showDistances,underPlayers:toolCustomizer.underPlayers,text:toolCustomizer.text,maskForeground:toolCustomizer.maskForeground,oldPlayerMode:toolCustomizer.oldPlayerMode,fieldKeyTolerance:toolCustomizer.keyTolerance,fovAngle:toolCustomizer.fovAngle,visionRange:toolCustomizer.visionRange};
             studioState.toolVariants[toolCustomizer.tool]=toolCustomizer.variant;studioState.toolStyles[toolCustomizer.tool]=s;
             studioState.strokeColor=s.strokeColor;studioState.fillColor=s.fillColor;studioState.strokeWidth=s.strokeWidth;studioState.fillAlpha=s.fillAlpha;
-            const selected=studioState.layers.find(l=>l.id===toolCustomizer.layerId);if(selected){const visionDirection=Math.atan2((selected.lookY??selected.y)-selected.y,(selected.lookX??(selected.x+170))-selected.x);Object.assign(selected,s,{styleVariant:toolCustomizer.variant,opacity:toolCustomizer.opacity,dashStyle:toolCustomizer.dash,ring3d:toolCustomizer.ring3d,showDistances:toolCustomizer.showDistances,underPlayers:toolCustomizer.underPlayers,text:toolCustomizer.text,maskForeground:toolCustomizer.maskForeground,oldPlayerMode:toolCustomizer.oldPlayerMode,fieldKeyTolerance:toolCustomizer.keyTolerance,x:Number(toolCustomizer.x),y:Number(toolCustomizer.y),w:Number(toolCustomizer.w),h:Number(toolCustomizer.h),rotation:Number(toolCustomizer.rotation),startTime:Number(toolCustomizer.startTime),endTime:Number(toolCustomizer.endTime),visible:toolCustomizer.visible});if(toolCustomizer.tool==='vision_cone'){selected.fovAngle=toolCustomizer.fovAngle;selected.lookX=selected.x+Math.cos(visionDirection)*toolCustomizer.visionRange;selected.lookY=selected.y+Math.sin(visionDirection)*toolCustomizer.visionRange;}if(toolCustomizer.variant==='dashed'||toolCustomizer.variant==='dotted')selected.dashStyle=toolCustomizer.variant;if(['flat','classic'].includes(toolCustomizer.variant))selected.ring3d=false;if(toolCustomizer.variant==='ring3d')selected.ring3d=true;if(toolCustomizer.variant==='curved'&&selected.curveOffset===0)selected.curveOffset=54;if(selected.keyframes?.length)addOrUpdateKeyframe(selected,studioState.masterTime);document.getElementById('layerOpacityInput').value=selected.opacity;document.getElementById('foregroundMaskInput').checked=selected.maskForeground;document.getElementById('fieldKeyToleranceInput').value=selected.fieldKeyTolerance;}
+            const selected=studioState.layers.find(l=>l.id===toolCustomizer.layerId);if(selected){const visionDirection=Math.atan2((selected.lookY??selected.y)-selected.y,(selected.lookX??(selected.x+170))-selected.x);Object.assign(selected,s,{styleVariant:toolCustomizer.variant,opacity:toolCustomizer.opacity,dashStyle:toolCustomizer.dash,ring3d:toolCustomizer.ring3d,showDistances:toolCustomizer.showDistances,underPlayers:toolCustomizer.underPlayers,text:toolCustomizer.text,maskForeground:toolCustomizer.maskForeground,oldPlayerMode:toolCustomizer.oldPlayerMode,fieldKeyTolerance:toolCustomizer.keyTolerance,x:Number(toolCustomizer.x),y:Number(toolCustomizer.y),w:Number(toolCustomizer.w),h:Number(toolCustomizer.h),rotation:Number(toolCustomizer.rotation),startTime:Number(toolCustomizer.startTime),endTime:Number(toolCustomizer.endTime),visible:toolCustomizer.visible});if(toolCustomizer.tool==='vision_cone'){selected.fovAngle=toolCustomizer.fovAngle;selected.lookX=selected.x+Math.cos(visionDirection)*toolCustomizer.visionRange;selected.lookY=selected.y+Math.sin(visionDirection)*toolCustomizer.visionRange;}if(toolCustomizer.variant==='dashed'||toolCustomizer.variant==='dotted')selected.dashStyle=toolCustomizer.variant;if(['flat','classic'].includes(toolCustomizer.variant))selected.ring3d=false;if(toolCustomizer.variant==='ring3d')selected.ring3d=true;if(toolCustomizer.variant==='curved'&&selected.curveOffset===0)selected.curveOffset=54;if(selected.keyframes?.length)addOrUpdateKeyframe(selected,studioState.masterTime);document.getElementById('layerOpacityInput').value=Math.round(selected.opacity*100);document.getElementById('foregroundMaskInput').checked=selected.maskForeground;document.getElementById('fieldKeyToleranceInput').value=selected.fieldKeyTolerance;}
             let recent=[];try{recent=JSON.parse(localStorage.getItem('match_tagger_recent_tool_styles')||'[]');}catch{} recent=[{...s,tool:toolCustomizer.tool,variant:toolCustomizer.variant,name:toolCustomizer.tool},...recent.filter(x=>x.tool!==toolCustomizer.tool||x.variant!==toolCustomizer.variant)].slice(0,8);try{localStorage.setItem('match_tagger_recent_tool_styles',JSON.stringify(recent));}catch{}
             document.getElementById('strokeColorInput').value=s.strokeColor;document.getElementById('fillColorInput').value=s.fillColor;document.getElementById('strokeWidthInput').value=s.strokeWidth;document.getElementById('fillAlphaInput').value=s.fillAlpha;updateStudioPropertyReadouts();renderStudioScene();rebuildTimelineDOM();renderLayersList();closeToolCustomizer();
         };
