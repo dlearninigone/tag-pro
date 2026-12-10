@@ -1790,6 +1790,11 @@
         .studio-left { width:278px; min-width:278px; padding:9px; gap:7px; }
         .studio-left .st-panel-title { margin:0; }
         .studio-left .tool-accordion > summary { min-height:32px; padding:5px 8px; }
+        .studio-image-import { padding:8px; display:flex; flex-direction:column; gap:7px; }
+        .studio-image-import .btn { justify-content:center; width:100%; min-height:32px; }
+        .studio-image-import-row { display:flex; gap:5px; }
+        .studio-image-import-row input { min-width:0; flex:1; background:#12161f; color:#f1f5f9; border:1px solid #3a4353; border-radius:6px; padding:6px 7px; font-size:10px; }
+        .studio-image-import-hint { color:#91a5ae; font-size:9px; line-height:1.35; }
         .studio-left .draw-tools-heading { margin-top:1px; }
         .studio-left .tool-customize-hint { display:none; }
         .studio-left .shapes-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
@@ -2407,6 +2412,18 @@
                         <span>Brush</span>
                     </button>
                 </div>
+                <details class="tool-accordion" id="studioImageImportAccordion">
+                    <summary>🖼️ Images & stickers</summary>
+                    <div class="studio-image-import">
+                        <input type="file" id="studioImageFileInput" accept="image/*" multiple hidden>
+                        <button class="btn btn-primary" type="button" id="studioChooseImagesBtn">＋ From this Mac</button>
+                        <div class="studio-image-import-row">
+                            <input type="url" id="studioImageUrlInput" placeholder="Public image URL…" aria-label="Public image URL">
+                            <button class="btn" type="button" id="studioAddImageUrlBtn">Add</button>
+                        </div>
+                        <div class="studio-image-import-hint">Copy an image and press ⌘V / Ctrl+V, or drag it onto the video. Transparent PNG/WebP supported.</div>
+                    </div>
+                </details>
             </aside>
 
             <main class="studio-center">
@@ -2458,6 +2475,7 @@
                     <summary>◐ Transparency & stacking</summary>
                     <div class="studio-options-content">
                         <div class="prop-row studio-range-row"><label>Element opacity</label><output id="layerOpacityReadout">100%</output><input type="range" id="layerOpacityInput" min="0" max="1" step="0.05" value="1" title="Selected element opacity"></div>
+                        <div class="prop-row"><label>Blend mode</label><select id="layerBlendMode" title="Blend the selected layer with the video and layers below" disabled><option value="source-over">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="color-dodge">Color Dodge</option><option value="color-burn">Color Burn</option><option value="hard-light">Hard Light</option><option value="soft-light">Soft Light</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option></select></div>
                         <div class="prop-row studio-layer-actions">
                             <button class="btn" id="layerToFrontBtn" title="Move above other elements">Bring forward ↑</button>
                             <button class="btn" id="layerToBackBtn" title="Move below other elements">Send backward ↓</button>
@@ -5016,6 +5034,8 @@
 
         const layerEntranceAnimations = new Map();
         const layerExitAnimations = new Map();
+        const imageLayerCache = new Map();
+        const imageLayerLoading = new Map();
 
         const simPlayers = [
             { id: 'b2', num: 2, team: 'blue', x0: 320, y0: 140, dx: 0, dy: 0, vx: 14, vy: 4 },
@@ -5466,12 +5486,191 @@
             return Math.min(ease((studioState.masterTime-layer.startTime)/d),ease((layer.endTime-studioState.masterTime)/d));
         }
 
+        function loadStudioImage(src) {
+            return new Promise((resolve, reject) => {
+                const image = new Image();
+                image.onload = () => resolve(image);
+                image.onerror = () => reject(new Error('The image could not be opened.'));
+                image.src = src;
+            });
+        }
+
+        function getImageLayerImage(layer) {
+            const src = layer.imageDataUrl;
+            if (!src) return null;
+            if (imageLayerCache.has(src)) return imageLayerCache.get(src);
+            if (!imageLayerLoading.has(src)) {
+                const loading = loadStudioImage(src).then(image => {
+                    imageLayerCache.set(src, image);
+                    imageLayerLoading.delete(src);
+                    renderStudioScene();
+                    return image;
+                }).catch(error => {
+                    imageLayerLoading.delete(src);
+                    console.warn('Could not restore a drawing image:', error);
+                    return null;
+                });
+                imageLayerLoading.set(src, loading);
+            }
+            return null;
+        }
+
+        function readBlobAsDataUrl(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error('The image could not be read.'));
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function prepareStudioImage(blob) {
+            if (!blob || (blob.type && !blob.type.startsWith('image/'))) throw new Error('Choose an image file or a direct image link.');
+            const sourceUrl = URL.createObjectURL(blob);
+            let sourceImage;
+            try { sourceImage = await loadStudioImage(sourceUrl); }
+            finally { URL.revokeObjectURL(sourceUrl); }
+
+            // Keep small GIFs animated; flatten very large images to a portable, storage-friendly WebP.
+            let dataUrl;
+            if (blob.type === 'image/gif' && blob.size <= 4 * 1024 * 1024) {
+                dataUrl = await readBlobAsDataUrl(blob);
+            } else {
+                const maxEdge = 2048;
+                const scale = Math.min(1, maxEdge / sourceImage.naturalWidth, maxEdge / sourceImage.naturalHeight);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(sourceImage.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(sourceImage.naturalHeight * scale));
+                canvas.getContext('2d').drawImage(sourceImage, 0, 0, canvas.width, canvas.height);
+                dataUrl = canvas.toDataURL('image/webp', 0.92);
+                if (!dataUrl.startsWith('data:image/webp')) dataUrl = canvas.toDataURL('image/png');
+            }
+            const image = await loadStudioImage(dataUrl);
+            return { dataUrl, image, width: image.naturalWidth, height: image.naturalHeight };
+        }
+
+        function addPreparedImageLayer(prepared, name, offset = 0, autoFreezeId = null, placement = null) {
+            const maxW = stageCanvas.width * 0.34, maxH = stageCanvas.height * 0.48;
+            const scale = Math.min(1, maxW / prepared.width, maxH / prepared.height);
+            const w = Math.max(24, Math.round(prepared.width * scale));
+            const h = Math.max(24, Math.round(prepared.height * scale));
+            const x = Math.round((placement ? placement.x - w / 2 : (stageCanvas.width - w) / 2) + offset);
+            const y = Math.round((placement ? placement.y - h / 2 : (stageCanvas.height - h) / 2) + offset);
+            const layer = createNewLayer('image', x, y);
+            layer.name = `🖼 ${name || `Image ${studioState.layers.length + 1}`}`;
+            layer.w = w;
+            layer.h = h;
+            layer.imageDataUrl = prepared.dataUrl;
+            layer.imageWidth = prepared.width;
+            layer.imageHeight = prepared.height;
+            layer.blendMode = 'source-over';
+            layer.autoFreezeId = autoFreezeId;
+            if (autoFreezeId) {
+                const freeze = studioState.freezeFrames.find(frame => frame.id === autoFreezeId);
+                if (freeze) layer.endTime = Math.min(layer.endTime, freeze.videoTime + freeze.duration + getSortedFreezes().filter(f => f.videoTime < freeze.videoTime).reduce((sum, f) => sum + f.duration, 0));
+            }
+            imageLayerCache.set(prepared.dataUrl, prepared.image);
+            studioState.layers.unshift(layer);
+            layerEntranceAnimations.set(layer.id, performance.now());
+            return layer;
+        }
+
+        async function importStudioImageBlobs(blobs, placement = null) {
+            const validBlobs = Array.from(blobs || []).filter(Boolean);
+            if (!validBlobs.length) return;
+            pauseStudioPlayback();
+            videoPlayer.pause();
+            reviewVideoPlayer.pause();
+            const prepared = [], failures = [];
+            for (const blob of validBlobs) {
+                try {
+                    const item = await prepareStudioImage(blob);
+                    const name = String(blob.name || 'Image').replace(/\.[^.]+$/, '').slice(0, 56);
+                    prepared.push({ ...item, name });
+                } catch (error) {
+                    failures.push(error.message || 'Image import failed.');
+                }
+            }
+            if (!prepared.length) {
+                alert(failures[0] || 'No images could be added.');
+                return;
+            }
+
+            const mapping = mapMasterToVideo(studioState.masterTime);
+            let autoFreezeId = null;
+            if (!mapping.activeFreeze) {
+                addFreezeFrameAtCurrentTime();
+                autoFreezeId = studioState.selectedFreezeId;
+            }
+            prepared.forEach((item, index) => addPreparedImageLayer(item, item.name, index * 18, autoFreezeId, placement));
+            const newest = studioState.layers[0];
+            selectLayer(newest.id);
+            setActiveTool('select');
+            renderLayersList();
+            rebuildTimelineDOM();
+            renderStudioScene();
+            if (failures.length) alert(`Добавени са ${prepared.length} картинки. Някои не се отвориха: ${failures.join(' ')}`);
+        }
+
+        async function importStudioImageUrl(rawUrl, placement = null) {
+            const value = String(rawUrl || '').trim();
+            if (!value) return;
+            try {
+                const url = new URL(value);
+                if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Use a public http(s) image URL.');
+                const response = await fetch(url.href, { mode: 'cors' });
+                if (!response.ok) throw new Error(`Image request failed (${response.status}).`);
+                const blob = await response.blob();
+                if (blob.type && !blob.type.startsWith('image/')) throw new Error('That link does not point directly to an image. Copy the image itself or use a direct image URL.');
+                await importStudioImageBlobs([blob], placement);
+                document.getElementById('studioImageUrlInput').value = '';
+            } catch (error) {
+                alert(`Картинката не се зареди. Използвай директен публичен линк към файл с изображение или копирай самата картинка. Сайтът може да блокира достъпа от браузъра (CORS).\n\n${error.message || ''}`);
+            }
+        }
+
+        document.getElementById('studioChooseImagesBtn').onclick = () => document.getElementById('studioImageFileInput').click();
+        document.getElementById('studioImageFileInput').onchange = event => {
+            importStudioImageBlobs(event.target.files);
+            event.target.value = '';
+        };
+        document.getElementById('studioAddImageUrlBtn').onclick = () => importStudioImageUrl(document.getElementById('studioImageUrlInput').value);
+        document.getElementById('studioImageUrlInput').addEventListener('keydown', event => {
+            if (event.key === 'Enter') { event.preventDefault(); importStudioImageUrl(event.currentTarget.value); }
+        });
+        document.addEventListener('paste', event => {
+            if (currentMainMode !== 'studio') return;
+            const focused = document.activeElement;
+            if (focused && (focused.matches('input,textarea,select') || focused.isContentEditable)) return;
+            const items = Array.from(event.clipboardData?.items || []);
+            const imageItem = items.find(item => item.type && item.type.startsWith('image/'));
+            if (imageItem) {
+                const imageFile = imageItem.getAsFile();
+                if (imageFile) { event.preventDefault(); importStudioImageBlobs([imageFile]); return; }
+            }
+            const plain = event.clipboardData?.getData('text/plain')?.trim() || '';
+            const html = event.clipboardData?.getData('text/html') || '';
+            const imageSrc = html.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1];
+            const candidate = /^https?:\/\//i.test(plain) ? plain : imageSrc;
+            if (candidate) { event.preventDefault(); importStudioImageUrl(candidate); }
+        });
+        stageCanvas.addEventListener('dragover', event => event.preventDefault());
+        stageCanvas.addEventListener('drop', event => {
+            event.preventDefault();
+            const files = Array.from(event.dataTransfer?.files || []).filter(file => file.type.startsWith('image/'));
+            if (files.length) { importStudioImageBlobs(files, getCanvasCoords(event)); return; }
+            const uri = (event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain') || '').split(/\r?\n/).find(line => /^https?:\/\//i.test(line.trim()));
+            if (uri) importStudioImageUrl(uri.trim(), getCanvasCoords(event));
+        });
+
         function renderLayerToStage(layer, props) {
             const selected = layer.id === studioState.selectedLayerId;
             const appearance = getLayerEntranceAppearance(layer, props);
             const opacity = Math.max(0, Math.min(1, Number(layer.opacity ?? 1)));
             if (opacity <= 0) return;
             ctx.save();
+            const blendModes = ['source-over','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light','soft-light','difference','exclusion'];
+            ctx.globalCompositeOperation = blendModes.includes(layer.blendMode) ? layer.blendMode : 'source-over';
             const timelineFade=studioState.isPlaying?getLayerTimelineFade(layer):1;
             let temporal=timelineFade;const exitAt=layerExitAnimations.get(layer.id);let deleteFade=1;if(exitAt){deleteFade=Math.max(0,1-(performance.now()-exitAt)/420);temporal*=deleteFade;}
             ctx.globalAlpha *= opacity * appearance.alpha * temporal;
@@ -5783,6 +5982,15 @@
                     drawBroadcast3DRing(targetCtx, baseCx, baseCy, rx, ry, layer.strokeColor, layer.fillAlpha);
                     break;
                 }
+                case 'image': {
+                    const image = getImageLayerImage(layer);
+                    if (image) {
+                        const x = Math.min(p.x, p.x + p.w), y = Math.min(p.y, p.y + p.h);
+                        const w = Math.max(1, Math.abs(p.w)), h = Math.max(1, Math.abs(p.h));
+                        targetCtx.drawImage(image, x, y, w, h);
+                    }
+                    break;
+                }
             }
 
             if (isSelected) {
@@ -5802,6 +6010,9 @@
                         const my = p.y + p.h / 2 + (p.w / len) * (p.curveOffset || 0);
                         drawHandle(targetCtx, mx, my, '#facc15');
                     }
+                } else if (layer.type === 'image') {
+                    targetCtx.strokeRect(p.x, p.y, p.w, p.h);
+                    drawHandle(targetCtx, p.x + p.w, p.y + p.h, '#79d8ff');
                 } else {
                     targetCtx.strokeRect(p.x, p.y, p.w, p.h);
                     drawHandle(targetCtx, p.x + p.w, p.y + p.h, '#79d8ff');
@@ -5986,7 +6197,7 @@
                 player_zone: '🛡️ Player Zone', vision_cone: '👁️ Визия Играч',
                 circle: '3D Ring', arrow: '3D Arrow', rect: 'Rectangle',
                 triangle: 'Triangle', parallelogram: 'Parallelogram', trapezoid: 'Trapezoid',
-                line: 'Line', polygon: 'Polygon', brush: 'Brush', text: 'Text', spotlight: 'Spotlight'
+                line: 'Line', polygon: 'Polygon', brush: 'Brush', text: 'Text', spotlight: 'Spotlight', image: 'Image'
             };
             const savedStyle = studioState.toolStyles[type] || {};
             const variant = studioState.toolVariants[type] || 'default';
@@ -6165,8 +6376,17 @@
                     layer.y = studioState.interaction.origY + dy;
                 }
             } else if (mode === 'resize-br') {
-                layer.w = pt.x - layer.x;
-                layer.h = pt.y - layer.y;
+                const nextW = pt.x - layer.x, nextH = pt.y - layer.y;
+                if (layer.type === 'image' && layer.imageWidth && layer.imageHeight) {
+                    const baseW = Math.max(1, Math.abs(layer.w)), baseH = Math.max(1, Math.abs(layer.h));
+                    const scaleX = Math.abs(nextW) / baseW, scaleY = Math.abs(nextH) / baseH;
+                    const scale = Math.abs(scaleX - 1) >= Math.abs(scaleY - 1) ? scaleX : scaleY;
+                    layer.w = Math.max(24, Math.round(baseW * scale));
+                    layer.h = Math.max(24, Math.round(baseH * scale));
+                } else {
+                    layer.w = nextW;
+                    layer.h = nextH;
+                }
             } else if (mode === 'arrow-curve') {
                 const mx = layer.x + layer.w / 2, my = layer.y + layer.h / 2;
                 const len = Math.hypot(layer.w, layer.h) || 1;
@@ -6257,6 +6477,11 @@
             const layer = studioState.layers.find(l => l.id === id);
             const opacity = document.getElementById('layerOpacityInput');
             if (opacity) opacity.value = layer ? (layer.opacity ?? 1) : 1;
+            const blendMode = document.getElementById('layerBlendMode');
+            if (blendMode) {
+                blendMode.value = layer?.blendMode || 'source-over';
+                blendMode.disabled = !layer;
+            }
             if (layer) {
                 studioState.strokeColor = layer.strokeColor || '#79d8ff';
                 studioState.fillColor = layer.fillColor || studioState.strokeColor;
@@ -6290,6 +6515,12 @@
             const layer = studioState.layers.find(l => l.id === studioState.selectedLayerId);
             if (!layer) return;
             layer.opacity = Number(e.target.value);
+            renderStudioScene();
+        };
+        document.getElementById('layerBlendMode').onchange = e => {
+            const layer = studioState.layers.find(l => l.id === studioState.selectedLayerId);
+            if (!layer) return;
+            layer.blendMode = e.target.value;
             renderStudioScene();
         };
         document.getElementById('foregroundMaskInput').onchange = e => {
@@ -6745,7 +6976,12 @@
                 if (layerExitAnimations.get(deleteId) !== started) return;
                 layerExitAnimations.delete(deleteId);
                 layerEntranceAnimations.delete(deleteId);
+                const removedLayer = studioState.layers.find(layer => layer.id === deleteId);
                 studioState.layers = studioState.layers.filter(layer => layer.id !== deleteId);
+                if (removedLayer?.autoFreezeId && !studioState.layers.some(layer => layer.autoFreezeId === removedLayer.autoFreezeId)) {
+                    studioState.freezeFrames = studioState.freezeFrames.filter(frame => frame.id !== removedLayer.autoFreezeId);
+                    if (studioState.selectedFreezeId === removedLayer.autoFreezeId) studioState.selectedFreezeId = null;
+                }
                 rebuildTimelineDOM();
                 renderStudioScene();
             }, 430);
